@@ -17,13 +17,33 @@ jobs:
         run: dotnet test tests/Quantumwake.Tests -c Release --filter FullyQualifiedName~VoiceCommandTests
       - name: Build Windows x64 executable
         run: dotnet publish src/Quantumwake.Overlay -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist/app
+      - name: Smoke-test the published desktop app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:QUANTUMWAKE_DATA = Join-Path $env:RUNNER_TEMP 'graves-preview-smoke'
+          $app = Start-Process dist/app/QuantumWake.exe -PassThru -WindowStyle Hidden
+          try {
+            $root = 'http://127.0.0.1:31337'
+            $voice = $null
+            for ($i = 0; $i -lt 90; $i++) {
+              if ($app.HasExited) { throw "App exited with code $($app.ExitCode)" }
+              try { $voice = Invoke-RestMethod "$root/api/voice" -TimeoutSec 3; break } catch { Start-Sleep 1 }
+            }
+            if ($null -eq $voice -or $voice.trigger -ne 'named' -or $voice.copilotName) { throw 'Expected an unnamed copilot on first run' }
+            $saved = Invoke-RestMethod "$root/api/voice" -Method Post -ContentType application/json -Body '{"copilotName":"Mabel"}'
+            if ($saved.copilotName -ne 'Mabel') { throw 'Name did not save' }
+            if ((Invoke-WebRequest "$root/app.js").Content -notmatch 'Choose your copilot') { throw 'Dashboard name prompt missing' }
+          } finally {
+            if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+          }
       - name: Package preview
         shell: pwsh
         run: |
           New-Item -ItemType Directory preview
           Copy-Item dist/app/QuantumWake.exe preview/
           Copy-Item LICENSE,NOTICE preview/
-          Set-Content preview/Start-GravesCoPilot.cmd '@start "" "%~dp0QuantumWake.exe" --data "%LOCALAPPDATA%\GravesCoPilotPreview" --Port 31338' -Encoding ascii
+          Set-Content preview/Start-GravesCoPilot.cmd '@start "" "%~dp0QuantumWake.exe" --data "%LOCALAPPDATA%\GravesCoPilotPreview"' -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: GravesCoPilot-Windows-x64
