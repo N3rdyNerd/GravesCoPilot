@@ -1,0 +1,31 @@
+name: GravesCoPilot Windows preview
+on:
+  push:
+    branches: [named-copilot]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run copilot tests
+        run: dotnet test tests/Quantumwake.Tests -c Release --filter FullyQualifiedName~VoiceCommandTests
+      - name: Build Windows x64 executable
+        run: dotnet publish src/Quantumwake.Overlay -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist/app
+      - name: Package preview
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory preview
+          Copy-Item dist/app/QuantumWake.exe preview/
+          Copy-Item LICENSE,NOTICE preview/
+          Set-Content preview/Start-GravesCoPilot.cmd '@start "" "%~dp0QuantumWake.exe" --data "%LOCALAPPDATA%\GravesCoPilotPreview" --Port 31338' -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GravesCoPilot-Windows-x64
+          path: preview/
+          if-no-files-found: error
