@@ -216,6 +216,19 @@ public static class VoiceCommands
     /// confirm and cancel words stay bare: they are compared word for word,
     /// and "confirm" is the one word that must never be heard loosely.
     /// </summary>
+    public static bool ValidName(string? name) =>
+        name?.Trim() is { Length: > 0 and <= 32 } value &&
+        System.Text.RegularExpressions.Regex.IsMatch(value, @"^[A-Za-z]+(?: [A-Za-z]+)*$") &&
+        ForPhrase(value) is null &&
+        value.ToLowerInvariant() is not (ConfirmPhrase or CancelPhrase or WakePhrase or SleepPhrase or SleepShort or "copilot");
+
+    public static IReadOnlyList<string> NamedGrammar(string name) =>
+        name.Length == 0
+        ? [ConfirmPhrase, CancelPhrase, .. All.SelectMany(c => c.Phrases).Distinct(StringComparer.OrdinalIgnoreCase).Select(p => $"{p} [please]")]
+        : [name, $"[{name}] {ConfirmPhrase}", $"[{name}] {CancelPhrase}",
+            .. All.SelectMany(c => c.Phrases).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(p => $"[{name}] {p} [please]")];
+
     public static IReadOnlyList<string> Grammar() =>
         [WakePhrase, SleepPhrase, SleepShort, ConfirmPhrase, CancelPhrase,
             .. All.SelectMany(c => c.Phrases).Distinct(StringComparer.OrdinalIgnoreCase).Select(p => $"[copilot] {p} [please]")];

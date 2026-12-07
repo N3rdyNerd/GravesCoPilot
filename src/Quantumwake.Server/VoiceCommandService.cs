@@ -49,6 +49,8 @@ public sealed class VoiceCommandService(
     private readonly Channel<HeardPhrase> _heard = Channel.CreateUnbounded<HeardPhrase>();
     private readonly List<VoiceHeard> _log = [];
     private bool _listening;
+    private string? _nameToTest;
+    private (string Trigger, string Name)? _activeGrammar;
     private DateTimeOffset _triedAt = DateTimeOffset.MinValue;
     private DateTimeOffset? _learnUntil;
     private HashSet<(string Device, int Button)> _heldAtLearn = [];
@@ -83,10 +85,19 @@ public sealed class VoiceCommandService(
 
         if (settings.Enabled && Available)
         {
-            if (!_listening || (listener.Trouble is not null && now - _triedAt > RetryEvery))
+            var grammar = (settings.Trigger, settings.CopilotName);
+            if (_activeGrammar != grammar)
+            {
+                lock (_gate) _copilot.Reset();
+            }
+            if (!_listening || _activeGrammar != grammar || (listener.Trouble is not null && now - _triedAt > RetryEvery))
             {
                 _triedAt = now;
-                listener.Listen(VoiceCommands.Grammar(), heard => _heard.Writer.TryWrite(heard));
+                var phrases = settings.Trigger == VoiceTrigger.Named
+                    ? VoiceCommands.NamedGrammar(settings.CopilotName.ToLowerInvariant())
+                    : VoiceCommands.Grammar();
+                listener.Listen(phrases, heard => _heard.Writer.TryWrite(heard));
+                _activeGrammar = grammar;
                 _listening = true;
             }
         }
@@ -97,6 +108,12 @@ public sealed class VoiceCommandService(
             lock (_gate) _copilot.Reset();
         }
 
+        lock (_gate)
+        {
+            if (_nameToTest is { } name && settings.Enabled && settings.Trigger == VoiceTrigger.Named && settings.CopilotName == name)
+                _copilot.TestName(now);
+            _nameToTest = null;
+        }
         Learn(now);
 
         if (settings.Enabled && settings.UsesButton)
@@ -157,6 +174,14 @@ public sealed class VoiceCommandService(
             _heldAtLearn = held;
             _learnUntil = DateTimeOffset.UtcNow + LearnFor;
         }
+    }
+
+    public bool TestName()
+    {
+        var settings = store.Current;
+        if (!Available || !settings.Enabled || settings.Trigger != VoiceTrigger.Named || settings.CopilotName.Length == 0) return false;
+        lock (_gate) _nameToTest = settings.CopilotName;
+        return true;
     }
 
     private void Handle(HeardPhrase heard, VoiceCommandSettings settings)
@@ -338,6 +363,7 @@ public sealed class VoiceCommandService(
             // has never been told whether to.
             ask = Available && settings.NeedsAsking,
             settings.Trigger,
+            settings.CopilotName,
             settings.Button,
             settings.Key,
             keyShown = settings.Key is { } k ? GameKeys.Label(k) : null,
@@ -385,7 +411,8 @@ public sealed record VoiceSettingsBody(
     double? MinConfidence = null,
     bool? Replies = null,
     string? Command = null,
-    bool? On = null);
+    bool? On = null,
+    string? CopilotName = null);
 
 public static class VoiceCommandEndpoints
 {
@@ -395,6 +422,8 @@ public static class VoiceCommandEndpoints
 
         app.MapPost("/api/voice", (VoiceSettingsBody body, VoiceCommandStore store, VoiceCommandService service) =>
         {
+            if (body.CopilotName is not null && !VoiceCommands.ValidName(body.CopilotName))
+                return Results.Problem("Choose a name of up to 32 letters and spaces that is distinct from a command.", statusCode: 400);
             if (body.Trigger is { } t && !VoiceTrigger.Valid(t))
                 return Results.Problem($"no trigger called '{t}'", statusCode: 400);
             if (body.Command is { } id && VoiceCommands.Find(id) is null)
@@ -417,6 +446,7 @@ public static class VoiceCommandEndpoints
                     // Any answer about listening, from the start question or
                     // Settings, means the question has been put.
                     Asked = s.Asked || body.Enabled is not null,
+                    CopilotName = body.CopilotName ?? s.CopilotName,
                     Trigger = body.Trigger ?? s.Trigger,
                     Key = body.Key is null ? s.Key : body.Key.Length == 0 ? null : body.Key,
                     ButtonDevice = body.ClearButton == true ? null : body.Key is { Length: > 0 } ? null : s.ButtonDevice,
@@ -434,6 +464,9 @@ public static class VoiceCommandEndpoints
         // "Hear it": the command's answer, in the voice the pilot will hear.
         app.MapPost("/api/voice/hear", (string id, VoiceCommandService service) =>
             service.Sample(id) ? Results.Ok() : Results.Problem($"nothing to say for '{id}'", statusCode: 400));
+
+        app.MapPost("/api/voice/test-name", (VoiceCommandService service) =>
+            service.TestName() ? Results.Ok(service.Describe()) : Results.BadRequest());
 
         app.MapPost("/api/voice/learn", (VoiceCommandService service) =>
         {

@@ -450,7 +450,9 @@ project and is not affiliated with or endorsed by Cloud Imperium Games.
 
 Releases before 1.0 are in [docs/release-history.md](docs/release-history.md).
 
-### 1.2.129
+### 1.2.130
+
+- GravesCoPilot adds per-PC copilot names. In Settings → Voice & callouts, select Copilot name, choose your own name and use Test name to check recognition. Say “Nettie, gear down” together or pause briefly after the name.
 
 - **Place Stream Deck keys by dragging them from the list.** In Settings →
   Stream Deck, drag a command from the list onto any key of the profile

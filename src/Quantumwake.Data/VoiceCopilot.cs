@@ -61,7 +61,9 @@ public static class VoiceTrigger
     /// <summary>Either: awake by the phrase, or the button held.</summary>
     public const string Both = "both";
 
-    public static bool Valid(string? trigger) => trigger is Phrase or Button or Both;
+    public const string Named = "named";
+
+    public static bool Valid(string? trigger) => trigger is Phrase or Button or Both or Named;
 }
 
 /// <summary>
@@ -95,7 +97,8 @@ public sealed record VoiceCommandSettings(
     double MinConfidence = 0.7,
     IReadOnlyList<string>? Off = null,
     bool Replies = true,
-    bool Asked = false)
+    bool Asked = false,
+    string CopilotName = "")
 {
     /// <summary>Whether the start question should offer listening: never answered, and never turned on.</summary>
     public bool NeedsAsking => !Asked && !Enabled;
@@ -104,7 +107,7 @@ public sealed record VoiceCommandSettings(
 
     public bool UsesPhrase => Trigger is VoiceTrigger.Phrase or VoiceTrigger.Both;
 
-    public bool UsesButton => Trigger is VoiceTrigger.Button or VoiceTrigger.Both;
+    public bool UsesButton => Trigger is VoiceTrigger.Button or VoiceTrigger.Both or VoiceTrigger.Named;
 }
 
 /// <summary>Remembers the voice-command settings, in their own file.</summary>
@@ -117,7 +120,7 @@ public sealed class VoiceCommandStore
 {
     private readonly string _path;
     private readonly Lock _gate = new();
-    private VoiceCommandSettings _current = new();
+    private VoiceCommandSettings _current = new(Trigger: VoiceTrigger.Named);
 
     public VoiceCommandStore(string? directory = null)
     {
@@ -144,6 +147,7 @@ public sealed class VoiceCommandStore
 
     private static VoiceCommandSettings Clean(VoiceCommandSettings s) => s with
     {
+        CopilotName = VoiceCommands.ValidName(s.CopilotName) ? s.CopilotName.Trim() : "",
         Trigger = VoiceTrigger.Valid(s.Trigger) ? s.Trigger : VoiceTrigger.Phrase,
         MinConfidence = Math.Clamp(double.IsFinite(s.MinConfidence) ? s.MinConfidence : 0.7, 0.3, 0.95),
         // A command this build does not list is dropped, so a typo cannot
@@ -202,6 +206,14 @@ public sealed class VoiceCopilot
     public static readonly TimeSpan ButtonGrace = TimeSpan.FromSeconds(1.5);
 
     private DateTimeOffset? _buttonUpAt;
+    private DateTimeOffset? _addressedUntil;
+    private DateTimeOffset? _testUntil;
+
+    public void TestName(DateTimeOffset now)
+    {
+        Reset();
+        _testUntil = now.AddSeconds(10);
+    }
 
     /// <summary>
     /// How long after a self destruct this copilot confirmed an abort presses
@@ -226,6 +238,8 @@ public sealed class VoiceCopilot
     public string State(VoiceCommandSettings settings, DateTimeOffset now)
     {
         if (!settings.Enabled) return "off";
+        if (_testUntil > now) return "testing";
+        if (_addressedUntil > now) return "addressed";
         if (Pending is { } p && p.Until > now) return "confirming";
         if (settings.UsesButton && ButtonDown) return "listening";
         if (settings.UsesPhrase && Awake) return "awake";
@@ -247,6 +261,8 @@ public sealed class VoiceCopilot
         ButtonDown = false;
         _buttonUpAt = null;
         _destructAt = null;
+        _addressedUntil = null;
+        _testUntil = null;
     }
 
     public VoiceDecision Hear(HeardPhrase heard, VoiceCommandSettings settings)
@@ -260,7 +276,30 @@ public sealed class VoiceCopilot
         // heard command does one thing, a wrongly heard wake leaves every
         // command live.
         var bar = settings.MinConfidence;
-        if (text is VoiceCommands.WakePhrase or VoiceCommands.SleepPhrase or VoiceCommands.SleepShort)
+        bool addressed = false;
+        bool namedMode = settings.Trigger == VoiceTrigger.Named;
+        if (namedMode && settings.CopilotName.Length > 0)
+        {
+            var name = settings.CopilotName.ToLowerInvariant();
+            bool nameOnly = text == name;
+            addressed = text.StartsWith(name + " ", StringComparison.Ordinal);
+            bool confident = heard.Confidence >= Math.Min(0.95, bar + 0.1);
+            if (_testUntil >= now)
+            {
+                if (nameOnly && confident) return new(null, null, $"Recognised {settings.CopilotName}.");
+                return new(null, null, "Name test: waiting for the name alone.");
+            }
+            if ((nameOnly || addressed) && !confident) return new(null, null, Unsure(heard));
+            if (nameOnly)
+            {
+                _addressedUntil = now.AddSeconds(3);
+                return new(null, null, "Listening for one command.");
+            }
+            if (addressed) text = text[(name.Length + 1)..];
+            addressed |= _addressedUntil >= now;
+            _addressedUntil = null;
+        }
+        if (!namedMode && text is (VoiceCommands.WakePhrase or VoiceCommands.SleepPhrase or VoiceCommands.SleepShort))
         {
             if (heard.Confidence < Math.Min(0.95, bar + 0.1)) return new(null, null, Unsure(heard));
             if (text == VoiceCommands.WakePhrase)
@@ -276,7 +315,7 @@ public sealed class VoiceCopilot
 
         if (heard.Confidence < bar) return new(null, null, Unsure(heard));
 
-        var listening = (settings.UsesPhrase && Awake)
+        var listening = addressed || (settings.UsesPhrase && Awake)
             || (settings.UsesButton && (ButtonDown || (_buttonUpAt is { } up && now - up <= ButtonGrace)));
 
         if (Pending is { } pending)
@@ -313,6 +352,9 @@ public sealed class VoiceCopilot
 
         if (VoiceCommands.ForPhrase(text) is not { } command) return new(null, null, "Not a command.");
 
+        if (!listening && namedMode && settings.CopilotName.Length == 0)
+            return new(null, null, "Choose your copilot’s name in Voice & callouts or hold push-to-talk.");
+        if (!listening && namedMode) return new(null, null, $"Say {settings.CopilotName} before the command or hold push-to-talk.");
         if (!listening)
             return new(null, null, settings.UsesPhrase && settings.UsesButton
                 ? "Asleep: say the wake phrase or hold push-to-talk."

@@ -40434,11 +40434,16 @@ function voiceStateLine(s) {
   if (s.failed) return tx('The app did not answer about voice commands.');
   if (!s.canPress) return tx('Only the Windows app listens for voice commands; this copy cannot press keys.');
   if (!s.recogniser) return tx('Windows has no English speech recogniser on this PC, so nothing can listen. Adding English speech in Windows Settings → Time & language → Speech puts one there.');
+  if (s.trigger === 'named' && !s.copilotName) return 'Choose your copilot’s name to use hands-free commands.';
   if (!s.enabled) return tx('Off. Turn it on to say a command instead of finding its key.');
   if (s.trouble) return tx('Not listening: {why}.', { why: s.trouble });
+  if (s.state === 'testing') return `Name test for 10 seconds. Say “${s.copilotName}” and check the heard list below. Game commands are paused.`;
+  if (s.state === 'addressed') return 'Listening for one command.';
+  if (s.state === 'confirming' && s.trigger === 'named') return `Say “${s.copilotName}, confirm” or hold push-to-talk to confirm.`;
   if (s.state === 'confirming') return tx('Waiting for “confirm”.');
   if (s.state === 'listening') return tx('Listening while push-to-talk is held.');
   if (s.state === 'awake') return tx('Awake: listening for commands until “copilot off”.');
+  if (s.trigger === 'named') return `Say “${s.copilotName}” followed by a command, or hold push-to-talk.`;
   if (s.trigger === 'button') return tx('Ready: hold push-to-talk and say a command.');
   if (s.trigger === 'both') return tx('Asleep: say “Quantum Wake copilot on”, or hold push-to-talk.');
   return tx('Asleep: say “Quantum Wake copilot on” to wake it.');
@@ -40491,7 +40496,7 @@ function renderVoiceCommands() {
     return item;
   }));
 
-  const drawn = JSON.stringify([s.enabled, s.trigger, s.key, s.button, s.buttonDevicePresent, s.learning, voiceKeyWaiting,
+  const drawn = JSON.stringify([s.enabled, s.trigger, s.copilotName, s.key, s.button, s.buttonDevicePresent, s.learning, voiceKeyWaiting,
     s.replies, (s.commands || []).map((c) => [c.id, c.on, c.key, c.canPress, c.why, c.guard]), s.spare, s.gameRunning, voiceSpareNote]);
   if (drawn === voiceDrawn) return;
   voiceDrawn = drawn;
@@ -40515,7 +40520,7 @@ function renderVoiceCommands() {
     tx('The microphone is heard by the speech recogniser Windows carries, on this PC: nothing is recorded or sent. A command presses the game’s own key for it, only while Star Citizen is the window in front.'))];
 
   const trigger = el('div', 'voice-trigger');
-  for (const [value, text] of [['phrase', tx('Wake phrase')], ['button', tx('Push-to-talk')], ['both', tx('Either')]]) {
+  for (const [value, text] of [['named', 'Copilot name'], ['phrase', tx('Wake phrase')], ['button', tx('Push-to-talk')], ['both', tx('Either')]]) {
     const label = el('label', 'voice-trigger-option');
     const input = el('input');
     input.type = 'radio';
@@ -40527,7 +40532,34 @@ function renderVoiceCommands() {
     trigger.append(label);
   }
   parts.push(trigger);
-  parts.push(el('p', 'muted', s.trigger === 'button'
+  if (s.trigger === 'named') {
+    const label = el('label', '', 'Choose your copilot’s name ');
+    const name = el('input');
+    name.placeholder = 'Enter a name for this PC';
+    name.value = s.copilotName || '';
+    name.maxLength = 32;
+    label.append(name);
+    const save = el('button', 'ghost tiny', 'Save name');
+    const test = el('button', 'ghost tiny', 'Test name');
+    save.type = test.type = 'button';
+    test.disabled = !s.enabled;
+    const saveName = () => postVoice({ copilotName: name.value.trim() });
+    save.addEventListener('click', () => saveName().catch(() =>
+      voiceSay('Could not save. Choose up to 32 letters and spaces, distinct from a command.')));
+    test.addEventListener('click', async () => {
+      try {
+        await saveName();
+        const response = await fetch('/api/voice/test-name', { method: 'POST' });
+        if (!response.ok) throw new Error('test unavailable');
+        voiceState = await response.json();
+        renderVoiceCommands();
+        scheduleVoicePoll();
+      } catch {
+        voiceSay('Could not start the name test. Check the name and microphone settings.');
+      }
+    });
+    parts.push(label, save, test, el('p', 'muted', 'Say the name and command together, or pause up to three seconds after the name. Each command needs its own name unless push-to-talk is held.'));
+  } else parts.push(el('p', 'muted', s.trigger === 'button'
     ? tx('Commands count only while the button or key is held, and a moment after letting go.')
     : s.trigger === 'both'
       ? tx('Say “Quantum Wake copilot on” and it acts on commands until “copilot off”, or hold push-to-talk for one command while it is asleep.')

@@ -15,6 +15,31 @@ namespace Quantumwake.Tests;
 /// </remarks>
 public class VoiceCommandTests
 {
+    [Fact]
+    public void Named_commands_are_scoped_to_one_pc_and_one_utterance()
+    {
+        var unnamed = On with { Trigger = VoiceTrigger.Named };
+        Assert.Equal("", unnamed.CopilotName);
+        Assert.Null(new VoiceCopilot().Hear(new("Nettie gear down", 0.99, DateTimeOffset.UtcNow), unnamed).Press);
+        var settings = unnamed with { CopilotName = "Mabel" };
+        var pilot = new VoiceCopilot();
+        var now = DateTimeOffset.UtcNow;
+        VoiceDecision Hear(string text, int seconds) => pilot.Hear(new(text, 0.99, now.AddSeconds(seconds)), settings);
+        Assert.Null(Hear("Nettie gear down", 0).Press);
+        Assert.Equal("geardown", Hear("Mabel gear down", 1).Press?.Id);
+        Assert.Null(Hear("gear down", 2).Press);
+        Assert.Null(Hear("Mabel", 3).Say);
+        Assert.Equal("geardown", Hear("gear down", 5).Press?.Id);
+        Assert.Null(Hear("gear down", 6).Press);
+        Hear("Mabel", 7);
+        Assert.Null(Hear("gear down", 11).Press);
+        pilot.TestName(now.AddSeconds(12));
+        Assert.Contains("Recognised Mabel", Hear("Mabel", 13).Outcome);
+        Assert.Null(Hear("Mabel gear down", 14).Press);
+        pilot.Button(true, now.AddSeconds(24));
+        Assert.Equal("geardown", Hear("gear down", 24).Press?.Id);
+    }
+
     private const string Catalogue = """
         <profile version="1">
          <ActivationModes>
