@@ -2,7 +2,7 @@
   <img src="web/assets/emblem.jpg" width="110" alt="Quantum Wake emblem">
 </p>
 
-<h1 align="center">Quantum Wake</h1>
+<h1 align="center">GravesCoPilot</h1>
 
 <p align="center">
   <b>Your Star Citizen flights, ships, contracts and plans, on one dashboard.</b><br>
