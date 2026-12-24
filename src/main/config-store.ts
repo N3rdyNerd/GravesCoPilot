@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app } from 'electron'
 import { defaultConfig } from '../shared/config'
+import { isThemeId } from '../shared/themes'
 import type { AppConfig } from '../shared/types'
 
 export class ConfigStore {
@@ -35,6 +36,8 @@ export class ConfigStore {
       return {
         ...base,
         ...parsed,
+        theme: isThemeId(parsed.theme) ? parsed.theme : base.theme,
+        reducedMotion: Boolean(parsed.reducedMotion),
         thresholds: { ...base.thresholds, ...(parsed.thresholds ?? {}) },
         layouts: parsed.layouts ?? base.layouts
       }

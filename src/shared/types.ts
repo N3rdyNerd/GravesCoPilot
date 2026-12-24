@@ -12,6 +12,8 @@ export type LinkState =
 
 export type TriggerMode = 'keyphrase' | 'ptt' | 'both'
 export type Verbosity = 'full' | 'critical' | 'muted'
+export type ThemeId = 'graves' | 'holographic' | 'industrial' | 'obsidian'
+export type VoicePhase = 'idle' | 'listening' | 'triggered' | 'speaking'
 
 export interface GaugeReading {
   current: number | null
@@ -181,6 +183,8 @@ export interface AppConfig {
   audioSinkId: string
   calloutsEnabled: boolean
   thresholds: CalloutThresholds
+  theme: ThemeId
+  reducedMotion: boolean
 }
 
 export interface CalloutThresholds {

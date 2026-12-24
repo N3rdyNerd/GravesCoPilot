@@ -10,7 +10,7 @@ import {
   Tray
 } from 'electron'
 import { parseLayoutBook } from '../shared/layouts'
-import type { AppConfig } from '../shared/types'
+import type { AppConfig, VoicePhase } from '../shared/types'
 import { ConfigStore } from './config-store'
 import { SpeechListener } from './speech'
 import { TelemetryService } from './telemetry-service'
@@ -61,10 +61,10 @@ function createCockpit(): void {
 function createOverlay(): void {
   const display = screen.getPrimaryDisplay().workArea
   overlay = new BrowserWindow({
-    width: 460,
+    width: 540,
     height: 250,
-    x: display.x + display.width - 480,
-    y: display.y + 24,
+    x: display.x + display.width - 520,
+    y: display.y + display.height - 290,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -158,6 +158,7 @@ function bindIpc(): void {
   ipcMain.handle('config:update', (_event, patch: Partial<AppConfig>) => {
     const next = store.update(patch)
     telemetry.applyConfig(next)
+    broadcast('config:state', next)
     registerHotkeys()
     startSpeech()
     if (typeof patch.overlayLocked === 'boolean') applyOverlayLock(patch.overlayLocked)
@@ -167,9 +168,10 @@ function bindIpc(): void {
   ipcMain.handle('telemetry:snapshot', () => telemetry.snapshot())
   ipcMain.handle('telemetry:trigger', (_event, actionName: string) => telemetry.trigger(actionName))
   ipcMain.handle('telemetry:reconnect', () => telemetry.start())
-  ipcMain.handle('voice:command', (_event, payload: { text: string; source: 'speech' | 'typed' | 'ptt' }) =>
-    telemetry.handleUtterance(payload.text, payload.source)
-  )
+  ipcMain.handle('voice:command', async (_event, payload: { text: string; source: 'speech' | 'typed' | 'ptt' }) => {
+    broadcast('voice:phase', 'triggered' satisfies VoicePhase)
+    return telemetry.handleUtterance(payload.text, payload.source)
+  })
   ipcMain.handle('simulator:set', (_event, patch) => {
     telemetry.setSimulatorControls(patch)
     return telemetry.getSimulatorControls()
@@ -200,9 +202,13 @@ app.whenReady().then(() => {
   telemetry.on('state', (state) => broadcast('telemetry:state', state))
   telemetry.on('status', (status) => broadcast('telemetry:status', status))
   telemetry.on('actions', (actions) => broadcast('telemetry:actions', actions))
-  telemetry.on('speak', (text) => broadcast('voice:speak', text))
+  telemetry.on('speak', (text) => {
+    broadcast('voice:phase', 'speaking' satisfies VoicePhase)
+    broadcast('voice:speak', text)
+  })
   telemetry.on('callout', (event) => {
     broadcast('voice:callout', event)
+    broadcast('voice:phase', 'speaking' satisfies VoicePhase)
     broadcast('voice:speak', event.text)
   })
 

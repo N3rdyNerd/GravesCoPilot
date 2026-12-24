@@ -1,28 +1,47 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { CopilotState } from '../../shared/types'
+import type { AppConfig, CopilotState, VoicePhase } from '../../shared/types'
 import { faceLabel } from '../../shared/telemetry/normalize'
+import { VoiceOrb } from './components/VoiceOrb'
+import { hazardActive } from './modules/Modules'
+import { applyAppearance } from './theme'
 import './styles.css'
 
 function OverlayApp() {
   const [state, setState] = useState<CopilotState | null>(null)
   const [locked, setLocked] = useState(true)
+  const [config, setConfig] = useState<AppConfig | null>(null)
+  const [voicePhase, setVoicePhase] = useState<VoicePhase>('listening')
 
   useEffect(() => {
     void window.graves.getSnapshot().then((snap) => setState(snap.state))
+    void window.graves.getConfig().then((next) => {
+      setConfig(next)
+      applyAppearance(next.theme, next.reducedMotion)
+    })
     const offState = window.graves.onState(setState)
     const offOverlay = window.graves.onOverlay((overlay) => setLocked(overlay.locked))
+    const offConfig = window.graves.onConfig((next) => {
+      setConfig(next)
+      applyAppearance(next.theme, next.reducedMotion)
+    })
+    const offVoice = window.graves.onVoicePhase(setVoicePhase)
+    const offSpeak = window.graves.onSpeak(() => setVoicePhase('speaking'))
     return () => {
       offState()
       offOverlay()
+      offConfig()
+      offVoice()
+      offSpeak()
     }
   }, [])
 
   const shields = state?.shields
   return (
-    <div className={`hud ${locked ? 'locked' : 'unlocked'}`}>
+    <div className={`hud ${locked ? 'locked' : 'unlocked'} ${hazardActive(state) ? 'hazard' : ''}`}>
       <div className="hud-bar">
         <strong>GRAVES HUD</strong>
+        <VoiceOrb phase={voicePhase} compact keyphrase={config?.keyphrase} />
         <span>{state?.context ?? '—'}</span>
         <span>{state?.vehicle?.name ?? 'No ship'}</span>
         <button

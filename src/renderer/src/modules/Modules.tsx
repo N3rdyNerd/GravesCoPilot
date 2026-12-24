@@ -1,30 +1,48 @@
+import { useEffect, useRef, useState } from 'react'
 import type { CopilotState, TriggerableAction } from '../../../shared/types'
 import { actionLabel } from '../../../shared/actions'
 import { faceLabel } from '../../../shared/telemetry/normalize'
 import { num, pct } from '../format'
+import { useSmoothed } from '../hooks'
 
-export function ShieldsModule({ state }: { state: CopilotState }) {
+export function ShieldsModule({ state, reducedMotion }: { state: CopilotState; reducedMotion: boolean }) {
   const shields = state.shields
+  const previous = useRef<number[]>([])
+  const [recharging, setRecharging] = useState(false)
+  const level = useSmoothed(shields?.level, reducedMotion)
+
+  useEffect(() => {
+    if (!shields) return
+    const rising = shields.faces.some((face, index) => face > (previous.current[index] ?? face) + 0.005)
+    previous.current = [...shields.faces]
+    if (!rising) return
+    setRecharging(true)
+    const timer = window.setTimeout(() => setRecharging(false), 900)
+    return () => window.clearTimeout(timer)
+  }, [shields])
+
   if (!shields) return <Empty text="No shield reading. Sit in a ship with a shield controller." />
   const faces = shields.faces.length ? shields.faces : [shields.level ?? 0]
+  const tone = (shields.level ?? 1) <= 0.25 ? 'crit' : (shields.level ?? 1) < 0.5 ? 'warn' : ''
+
   return (
-    <div className="shield-wrap">
-      <div className={`shield-ring ${shields.hitFace !== null ? 'hit' : ''}`}>
-        <svg viewBox="0 0 120 120">
-          <circle cx="60" cy="60" r="46" className="ring-bg" />
-          <circle
-            cx="60"
-            cy="60"
-            r="46"
-            className="ring-fg"
-            strokeDasharray={`${Math.round((shields.level ?? 0) * 289)} 289`}
-          />
+    <div className={`shield-wrap ${tone} ${recharging ? 'recharge' : ''}`}>
+      <div className={`shield-rig ${shields.hitFace !== null ? 'hit' : ''}`}>
+        <svg viewBox="0 0 200 200" className="shield-svg">
+          <polygon points="100,28 148,78 132,158 68,158 52,78" className="ship-hull" />
+          {faces.map((face, index) => (
+            <ShieldArc key={index} index={index} count={faces.length} value={face} hit={shields.hitFace === index} />
+          ))}
+          {shields.hitFace !== null && <circle cx="100" cy="100" r="18" className="impact-ripple" />}
         </svg>
-        <div className="shield-center">{pct(shields.level)}</div>
+        <div className="shield-center">{pct(level)}</div>
       </div>
       <div className="face-list">
         {faces.map((face, index) => (
-          <div key={index} className={`face ${shields.hitFace === index ? 'hit' : ''} ${face <= 0.05 ? 'down' : ''}`}>
+          <div
+            key={index}
+            className={`face ${shields.hitFace === index ? 'hit' : ''} ${face <= 0.05 ? 'down' : ''} ${face < 0.25 ? 'crit' : face < 0.5 ? 'warn' : ''}`}
+          >
             <span>{faceLabel(index, faces.length)}</span>
             <b>{pct(face)}</b>
             <i style={{ width: pct(face) }} />
@@ -35,13 +53,36 @@ export function ShieldsModule({ state }: { state: CopilotState }) {
   )
 }
 
+function ShieldArc({ index, count, value, hit }: { index: number; count: number; value: number; hit: boolean }) {
+  const paths =
+    count <= 1
+      ? ['M40 100 A60 60 0 1 1 160 100 A60 60 0 1 1 40 100']
+      : count === 2
+        ? ['M40 100 A60 60 0 0 1 160 100', 'M160 100 A60 60 0 0 1 40 100']
+        : [
+            'M55 48 A62 62 0 0 1 145 48',
+            'M145 152 A62 62 0 0 1 55 152',
+            'M42 62 A62 62 0 0 0 42 138',
+            'M158 62 A62 62 0 0 1 158 138'
+          ]
+  const tone = value <= 0.05 ? 'down' : value < 0.25 ? 'crit' : value < 0.5 ? 'warn' : ''
+  return (
+    <path
+      d={paths[index] ?? paths[0]}
+      className={`shield-arc ${tone} ${hit ? 'hit' : ''}`}
+      pathLength={100}
+      strokeDasharray={`${Math.max(4, value * 100)} 100`}
+    />
+  )
+}
+
 export function HullModule({ state }: { state: CopilotState }) {
   if (!state.vehicle && !state.annunciators.length) {
     return <Empty text="Hull and warnings appear while you control a vehicle." />
   }
   return (
     <div>
-      <Meter label="Hull integrity" value={state.vehicle?.hull ?? null} />
+      <Meter label="Hull integrity" value={state.vehicle?.hull ?? null} warn={0.5} crit={0.25} />
       <div className="annunciators">
         {state.annunciators.map((light) => (
           <span key={light.id} className={`ann ${light.severity}`}>
@@ -66,17 +107,23 @@ export function FuelModule({ state }: { state: CopilotState }) {
   )
 }
 
-export function FlightModule({ state }: { state: CopilotState }) {
+export function FlightModule({ state, reducedMotion }: { state: CopilotState; reducedMotion: boolean }) {
   const flight = state.flight
+  const speed = useSmoothed(flight?.speed, reducedMotion)
+  const boost = useSmoothed(flight?.boostReserves, reducedMotion)
   if (!flight) return <Empty text="Flight instruments appear in a pilot or driver seat." />
+  const mode = flight.masterMode === 'SCM' ? 'scm' : 'nav'
   return (
-    <div className="readout-grid">
-      <Readout label="Speed" value={num(flight.speed, 0, ' m/s')} />
-      <Readout label="Altitude" value={flight.altitude === null ? 'Space / no reading' : num(flight.altitude, 0, ' m')} />
-      <Readout label="VSI" value={num(flight.verticalSpeed, 1, ' m/s')} />
-      <Readout label="Boost" value={flight.boostEngaged ? `ON ${pct(flight.boostReserves)}` : pct(flight.boostReserves)} />
-      <Readout label="Heading" value={num(flight.heading, 0, '°')} />
-      <div className={`mode-badge ${flight.masterMode === 'SCM' ? 'scm' : 'nav'}`}>
+    <div className={`flight-board ${mode}`}>
+      <RadialGauge label="SPD" value={speed} max={1200} unit="m/s" />
+      <RadialGauge label="BST" value={boost * 100} max={100} unit="%" />
+      <div className="readout-grid">
+        <Readout label="Altitude" value={flight.altitude === null ? 'Space / no reading' : num(flight.altitude, 0, ' m')} />
+        <Readout label="VSI" value={num(flight.verticalSpeed, 1, ' m/s')} />
+        <Readout label="Heading" value={num(flight.heading, 0, '°')} />
+        <Readout label="Boost" value={flight.boostEngaged ? 'ENGAGED' : 'READY'} />
+      </div>
+      <div className={`mode-badge ${mode}`}>
         {flight.masterMode ?? 'MODE —'}
         {flight.masterModeSpooled === false ? ' spooling' : ''}
       </div>
@@ -84,16 +131,54 @@ export function FlightModule({ state }: { state: CopilotState }) {
   )
 }
 
-export function QuantumModule({ state }: { state: CopilotState }) {
-  const qt = state.quantum
-  if (!qt) return <Empty text="No quantum drive on this vehicle, or you are not in a seat that reports it." />
+function RadialGauge({ label, value, max, unit }: { label: string; value: number; max: number; unit: string }) {
+  const ratio = Math.max(0, Math.min(1, value / max))
+  const length = 220
   return (
-    <div className="stack">
-      <Readout label="State" value={qt.state ?? '—'} />
-      <Meter label="Spool" value={qt.spoolRatio} />
-      <Meter label="Calibration" value={qt.calibrationRatio} />
-      <Readout label="Destination" value={qt.destination ?? 'None'} />
-      <Readout label="ETA" value={qt.etaSeconds === null ? '—' : `${Math.ceil(qt.etaSeconds)} s`} />
+    <div className="radial">
+      <svg viewBox="0 0 120 80">
+        <path d="M16 68 A44 44 0 0 1 104 68" className="radial-bg" />
+        <path d="M16 68 A44 44 0 0 1 104 68" className="radial-fg" pathLength={length} strokeDasharray={`${ratio * length} ${length}`} />
+      </svg>
+      <div className="radial-readout">
+        <label>{label}</label>
+        <b>
+          {value.toFixed(0)}
+          <small>{unit}</small>
+        </b>
+      </div>
+    </div>
+  )
+}
+
+export function QuantumModule({ state, reducedMotion }: { state: CopilotState; reducedMotion: boolean }) {
+  const qt = state.quantum
+  const spool = useSmoothed(qt?.spoolRatio, reducedMotion)
+  const cal = useSmoothed(qt?.calibrationRatio, reducedMotion)
+  if (!qt) return <Empty text="No quantum drive on this vehicle, or you are not in a seat that reports it." />
+  const active = qt.state === 'ALIGNING' || qt.state === 'TRAVELING'
+  return (
+    <div className={`quantum-board ${qt.state?.toLowerCase() ?? ''} ${active ? 'active' : ''}`}>
+      <div className="quantum-rig">
+        <svg viewBox="0 0 160 160">
+          <circle cx="80" cy="80" r="62" className="q-ring outer" />
+          <circle cx="80" cy="80" r="48" className="q-ring mid" pathLength={100} strokeDasharray={`${spool * 100} 100`} />
+          <circle cx="80" cy="80" r="34" className="q-ring inner" pathLength={100} strokeDasharray={`${cal * 100} 100`} />
+          <g className="q-reticle">
+            <circle cx="80" cy="80" r="16" />
+            <path d="M80 52 V64 M80 96 V108 M52 80 H64 M96 80 H108" />
+          </g>
+        </svg>
+        <div className="quantum-center">
+          <b>{shortQuantum(qt.state)}</b>
+          <span>{qt.etaSeconds === null ? 'No jump' : `${Math.ceil(qt.etaSeconds)} s`}</span>
+        </div>
+      </div>
+      <div className="stack">
+        <Meter label="Spool" value={qt.spoolRatio} />
+        <Meter label="Calibration" value={qt.calibrationRatio} />
+        <Readout label="Destination" value={qt.destination ?? 'None'} />
+      </div>
     </div>
   )
 }
@@ -218,4 +303,22 @@ function Readout({ label, value }: { label: string; value: string }) {
 
 function Empty({ text }: { text: string }) {
   return <p className="empty">{text}</p>
+}
+
+function shortQuantum(state: string | null): string {
+  if (!state) return '—'
+  if (state === 'TRAVELING') return 'JUMP'
+  if (state === 'ALIGNING') return 'LOCK'
+  if (state === 'COOLDOWN') return 'COOL'
+  return state
+}
+
+export function hazardActive(state: CopilotState | null): boolean {
+  if (!state) return false
+  if ((state.shields?.level ?? 1) <= 0.01) return true
+  if ((state.vehicle?.hull ?? 1) <= 0.25) return true
+  if ((state.vitals?.oxygen.ratio ?? 1) <= 0.25) return true
+  if ((state.vitals?.radiation ?? 0) >= 0.4) return true
+  if (Math.abs(state.flight?.gCurrent ?? state.vitals?.gravity ?? 0) >= 6) return true
+  return state.warnings.some((warning) => /master caution|shields down|hull/i.test(warning))
 }

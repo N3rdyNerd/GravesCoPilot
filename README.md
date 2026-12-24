@@ -68,6 +68,19 @@ voice command can be tested without Star Citizen:
 - on-foot vitals, oxygen, radiation, and G-load
 - CrimeStat
 
+## Themes and motion
+
+The toolbar and Settings include a theme switcher. The choice is saved and
+applied to both the cockpit and the compact overlay:
+
+- **Graves Collective** — default obsidian glass, cyan and gold
+- **Holographic Cyan** — ice-blue holographic glass
+- **Industrial Tactical** — amber CRT and military bevels
+- **Sleek Obsidian** — white, gold, and soft cyan
+
+**Reduced Motion** in Settings keeps the same readouts without animated
+gauges, pulses, or sweeps.
+
 ## Cockpit MFD
 
 The full window is a snap-to-grid canvas. Turn on **Edit layout** to drag,

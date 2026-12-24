@@ -23,7 +23,9 @@ const api = {
   onSpeak: (handler: (text: string) => void) => subscribe('voice:speak', handler),
   onCallout: (handler: (event: { id: string; text: string; critical: boolean }) => void) => subscribe('voice:callout', handler),
   onPtt: (handler: (down: boolean) => void) => subscribe('voice:ptt', handler),
-  onOverlay: (handler: (state: { visible: boolean; locked: boolean }) => void) => subscribe('overlay:state', handler)
+  onOverlay: (handler: (state: { visible: boolean; locked: boolean }) => void) => subscribe('overlay:state', handler),
+  onConfig: (handler: (config: AppConfig) => void) => subscribe('config:state', handler),
+  onVoicePhase: (handler: (phase: import('../shared/types').VoicePhase) => void) => subscribe('voice:phase', handler)
 }
 
 function subscribe<T>(channel: string, handler: (payload: T) => void): () => void {

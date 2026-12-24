@@ -3,7 +3,8 @@ import GridLayout, { WidthProvider, type Layout } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
 import { MODULE_CATALOG, layoutFor } from '../../shared/layouts'
-import type { AppConfig, ConnectionStatus, CopilotState, SeatContext, TriggerableAction } from '../../shared/types'
+import { THEMES } from '../../shared/themes'
+import type { AppConfig, ConnectionStatus, CopilotState, SeatContext, ThemeId, TriggerableAction, VoicePhase } from '../../shared/types'
 import type { SimulatorControls } from '../../shared/simulator/engine'
 import {
   ActionsModule,
@@ -14,8 +15,12 @@ import {
   QuantumModule,
   ShieldsModule,
   VitalsModule,
-  WeaponsModule
+  WeaponsModule,
+  hazardActive
 } from './modules/Modules'
+import { VoiceOrb } from './components/VoiceOrb'
+import { applyAppearance } from './theme'
+import { usePrefersReducedMotion } from './hooks'
 
 const Grid = WidthProvider(GridLayout)
 
@@ -31,9 +36,14 @@ export function App() {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const [sinks, setSinks] = useState<MediaDeviceInfo[]>([])
   const [editing, setEditing] = useState(false)
+  const [voicePhase, setVoicePhase] = useState<VoicePhase>('listening')
+  const reducedMotion = usePrefersReducedMotion(Boolean(config?.reducedMotion))
 
   useEffect(() => {
-    void window.graves.getConfig().then(setConfig)
+    void window.graves.getConfig().then((next) => {
+      setConfig(next)
+      applyAppearance(next.theme, next.reducedMotion)
+    })
     void window.graves.getSnapshot().then((snap) => {
       setState(snap.state)
       setStatus(snap.status)
@@ -45,9 +55,15 @@ export function App() {
       window.graves.onStatus(setStatus),
       window.graves.onActions(setActions),
       window.graves.onSpeak((text) => {
-        void window.graves.getConfig().then((latest) => speak(text, latest))
+        setVoicePhase('speaking')
+        void window.graves.getConfig().then((latest) => speak(text, latest, () => setVoicePhase(latest.triggerMode === 'ptt' ? 'idle' : 'listening')))
       }),
-      window.graves.onCallout((event) => setLog((prev) => [`⚠ ${event.text}`, ...prev].slice(0, 12)))
+      window.graves.onCallout((event) => setLog((prev) => [`⚠ ${event.text}`, ...prev].slice(0, 12))),
+      window.graves.onConfig((next) => {
+        setConfig(next)
+        applyAppearance(next.theme, next.reducedMotion)
+      }),
+      window.graves.onVoicePhase(setVoicePhase)
     ]
     const loadVoices = () => setVoices(window.speechSynthesis.getVoices())
     loadVoices()
@@ -69,6 +85,7 @@ export function App() {
   const save = async (patch: Partial<AppConfig>) => {
     const next = await window.graves.updateConfig(patch)
     setConfig(next)
+    applyAppearance(next.theme, next.reducedMotion)
   }
 
   const onLayout = async (next: Layout[]) => {
@@ -91,22 +108,32 @@ export function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app ${hazardActive(state) ? 'hazard' : ''}`}>
       <header className="topbar">
         <div>
           <p className="eyebrow">Graves Collective</p>
           <h1>GravesCoPilot</h1>
         </div>
+        <VoiceOrb phase={voicePhase} keyphrase={config.keyphrase} />
         <div className={`link ${status?.link ?? 'disconnected'}`}>
           <i />
           <div>
             <b>{status?.message ?? 'Starting'}</b>
             <span>
+              {' · '}
               {status?.simulator ? 'Simulator' : `${status?.host}:${status?.port}`} · {status?.framesPerSecond ?? 0} fps · {state?.context ?? '—'}
             </span>
           </div>
         </div>
         <nav>
+          <label className="theme-switch">
+            Theme
+            <select value={config.theme} onChange={(event) => void save({ theme: event.target.value as ThemeId })}>
+              {THEMES.map((theme) => (
+                <option key={theme.id} value={theme.id}>{theme.label}</option>
+              ))}
+            </select>
+          </label>
           <button className={panel === 'cockpit' ? 'on' : ''} onClick={() => setPanel('cockpit')}>Cockpit</button>
           <button className={panel === 'simulator' ? 'on' : ''} onClick={() => setPanel('simulator')}>Simulator</button>
           <button className={panel === 'settings' ? 'on' : ''} onClick={() => setPanel('settings')}>Settings</button>
@@ -170,7 +197,8 @@ export function App() {
               ))}
           </div>
           <Grid
-            className="canvas"
+            key={context}
+            className={`canvas swap ${reducedMotion ? 'reduced' : ''}`}
             cols={12}
             rowHeight={28}
             layout={layout}
@@ -188,7 +216,7 @@ export function App() {
                     <button onClick={() => void onLayout(layout.filter((entry) => entry.i !== item.i))}>Remove</button>
                   )}
                 </div>
-                <div className="module-body">{renderModule(item.i, state, actions)}</div>
+                <div className="module-body">{renderModule(item.i, state, actions, reducedMotion)}</div>
               </div>
             ))}
           </Grid>
@@ -269,6 +297,21 @@ export function App() {
 
       {panel === 'settings' && (
         <section className="panel settings">
+          <h2>Appearance</h2>
+          <label>
+            Theme
+            <select value={config.theme} onChange={(event) => void save({ theme: event.target.value as ThemeId })}>
+              {THEMES.map((theme) => (
+                <option key={theme.id} value={theme.id}>{theme.label} — {theme.hint}</option>
+              ))}
+            </select>
+          </label>
+          <label className="switch">
+            <input type="checkbox" checked={config.reducedMotion} onChange={(event) => void save({ reducedMotion: event.target.checked })} />
+            Reduced Motion
+          </label>
+          <p className="help">Themes apply to the cockpit and the compact overlay. Reduced Motion keeps the same readouts without animated gauges, pulses, or sweeps.</p>
+
           <h2>Connection</h2>
           <label>
             Host
@@ -374,6 +417,7 @@ export function App() {
           onSubmit={(event) => {
             event.preventDefault()
             if (!command.trim()) return
+            setVoicePhase('triggered')
             void window.graves.command(command, 'typed').then((result) => {
               setLog((prev) => [result.message, ...prev].slice(0, 12))
               setCommand('')
@@ -397,19 +441,19 @@ export function App() {
   )
 }
 
-function renderModule(id: string, state: CopilotState | null, actions: TriggerableAction[]) {
+function renderModule(id: string, state: CopilotState | null, actions: TriggerableAction[], reducedMotion: boolean) {
   if (!state) return <p className="empty">Waiting for telemetry…</p>
   switch (id) {
     case 'shields':
-      return <ShieldsModule state={state} />
+      return <ShieldsModule state={state} reducedMotion={reducedMotion} />
     case 'hull':
       return <HullModule state={state} />
     case 'fuel':
       return <FuelModule state={state} />
     case 'flight':
-      return <FlightModule state={state} />
+      return <FlightModule state={state} reducedMotion={reducedMotion} />
     case 'quantum':
-      return <QuantumModule state={state} />
+      return <QuantumModule state={state} reducedMotion={reducedMotion} />
     case 'weapons':
       return <WeaponsModule state={state} />
     case 'vitals':
@@ -432,11 +476,15 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
   )
 }
 
-function speak(text: string, config: AppConfig | null): void {
-  if (!config || config.verbosity === 'muted') return
+function speak(text: string, config: AppConfig | null, onEnd?: () => void): void {
+  if (!config || config.verbosity === 'muted') {
+    onEnd?.()
+    return
+  }
   const utterance = new SpeechSynthesisUtterance(text)
   const voice = window.speechSynthesis.getVoices().find((entry) => entry.name === config.ttsVoice)
   if (voice) utterance.voice = voice
+  utterance.onend = () => onEnd?.()
   window.speechSynthesis.cancel()
   window.speechSynthesis.speak(utterance)
   if (config.audioSinkId) {

@@ -20,6 +20,8 @@ export function defaultConfig(): AppConfig {
     ttsVoice: '',
     audioSinkId: '',
     calloutsEnabled: true,
-    thresholds: { ...DEFAULT_THRESHOLDS }
+    thresholds: { ...DEFAULT_THRESHOLDS },
+    theme: 'graves',
+    reducedMotion: false
   }
 }
