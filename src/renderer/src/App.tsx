@@ -1,0 +1,447 @@
+import { useEffect, useMemo, useState } from 'react'
+import GridLayout, { WidthProvider, type Layout } from 'react-grid-layout'
+import 'react-grid-layout/css/styles.css'
+import 'react-resizable/css/styles.css'
+import { MODULE_CATALOG, layoutFor } from '../../shared/layouts'
+import type { AppConfig, ConnectionStatus, CopilotState, SeatContext, TriggerableAction } from '../../shared/types'
+import type { SimulatorControls } from '../../shared/simulator/engine'
+import {
+  ActionsModule,
+  DebugModule,
+  FlightModule,
+  FuelModule,
+  HullModule,
+  QuantumModule,
+  ShieldsModule,
+  VitalsModule,
+  WeaponsModule
+} from './modules/Modules'
+
+const Grid = WidthProvider(GridLayout)
+
+export function App() {
+  const [config, setConfig] = useState<AppConfig | null>(null)
+  const [state, setState] = useState<CopilotState | null>(null)
+  const [status, setStatus] = useState<ConnectionStatus | null>(null)
+  const [actions, setActions] = useState<TriggerableAction[]>([])
+  const [sim, setSim] = useState<SimulatorControls | null>(null)
+  const [panel, setPanel] = useState<'cockpit' | 'settings' | 'simulator'>('cockpit')
+  const [command, setCommand] = useState('')
+  const [log, setLog] = useState<string[]>([])
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [sinks, setSinks] = useState<MediaDeviceInfo[]>([])
+  const [editing, setEditing] = useState(false)
+
+  useEffect(() => {
+    void window.graves.getConfig().then(setConfig)
+    void window.graves.getSnapshot().then((snap) => {
+      setState(snap.state)
+      setStatus(snap.status)
+      setActions(snap.actions)
+    })
+    void window.graves.getSimulator().then(setSim)
+    const offs = [
+      window.graves.onState(setState),
+      window.graves.onStatus(setStatus),
+      window.graves.onActions(setActions),
+      window.graves.onSpeak((text) => {
+        void window.graves.getConfig().then((latest) => speak(text, latest))
+      }),
+      window.graves.onCallout((event) => setLog((prev) => [`⚠ ${event.text}`, ...prev].slice(0, 12)))
+    ]
+    const loadVoices = () => setVoices(window.speechSynthesis.getVoices())
+    loadVoices()
+    window.speechSynthesis.addEventListener('voiceschanged', loadVoices)
+    void navigator.mediaDevices?.enumerateDevices?.().then((devices) => {
+      setSinks(devices.filter((device) => device.kind === 'audiooutput'))
+    })
+    return () => {
+      offs.forEach((off) => off())
+      window.speechSynthesis.removeEventListener('voiceschanged', loadVoices)
+    }
+  }, [])
+
+  const context: SeatContext = config?.pinLayout ? config.pinnedContext : (state?.context ?? 'pilot')
+  const layout = useMemo(() => (config ? layoutFor(config.layouts, context === 'menu' ? 'on-foot' : context) : []), [config, context])
+
+  if (!config) return <div className="boot">Starting GravesCoPilot…</div>
+
+  const save = async (patch: Partial<AppConfig>) => {
+    const next = await window.graves.updateConfig(patch)
+    setConfig(next)
+  }
+
+  const onLayout = async (next: Layout[]) => {
+    const layouts = {
+      ...config.layouts,
+      layouts: {
+        ...config.layouts.layouts,
+        [context === 'menu' ? 'on-foot' : context]: next.map((item) => ({
+          i: item.i,
+          x: item.x,
+          y: item.y,
+          w: item.w,
+          h: item.h,
+          minW: item.minW,
+          minH: item.minH
+        }))
+      }
+    }
+    await save({ layouts })
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div>
+          <p className="eyebrow">Graves Collective</p>
+          <h1>GravesCoPilot</h1>
+        </div>
+        <div className={`link ${status?.link ?? 'disconnected'}`}>
+          <i />
+          <div>
+            <b>{status?.message ?? 'Starting'}</b>
+            <span>
+              {status?.simulator ? 'Simulator' : `${status?.host}:${status?.port}`} · {status?.framesPerSecond ?? 0} fps · {state?.context ?? '—'}
+            </span>
+          </div>
+        </div>
+        <nav>
+          <button className={panel === 'cockpit' ? 'on' : ''} onClick={() => setPanel('cockpit')}>Cockpit</button>
+          <button className={panel === 'simulator' ? 'on' : ''} onClick={() => setPanel('simulator')}>Simulator</button>
+          <button className={panel === 'settings' ? 'on' : ''} onClick={() => setPanel('settings')}>Settings</button>
+          <button onClick={() => void window.graves.toggleOverlay()}>Overlay</button>
+        </nav>
+      </header>
+
+      {status?.hint && <div className="hint">{status.hint}</div>}
+
+      {panel === 'cockpit' && (
+        <>
+          <div className="toolbar">
+            <span>
+              Layout: <b>{context}</b>
+              {config.pinLayout ? ' (pinned)' : ' (auto)'}
+            </span>
+            <label>
+              <input type="checkbox" checked={editing} onChange={(event) => setEditing(event.target.checked)} /> Edit layout
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={config.pinLayout}
+                onChange={(event) => void save({ pinLayout: event.target.checked, pinnedContext: context === 'menu' ? 'pilot' : context })}
+              />{' '}
+              Pin layout
+            </label>
+            <select value={config.pinnedContext} onChange={(event) => void save({ pinnedContext: event.target.value as SeatContext, pinLayout: true })}>
+              <option value="pilot">Pilot</option>
+              <option value="turret">Turret</option>
+              <option value="on-foot">On-Foot</option>
+            </select>
+            <button
+              onClick={async () => {
+                const json = await window.graves.exportLayouts()
+                await navigator.clipboard.writeText(json)
+                setLog((prev) => ['Layout JSON copied. Share it with the crew.', ...prev])
+              }}
+            >
+              Export layout
+            </button>
+            <button
+              onClick={async () => {
+                const json = prompt('Paste Graves Collective layout JSON')
+                if (!json) return
+                setConfig(await window.graves.importLayouts(json))
+              }}
+            >
+              Import layout
+            </button>
+            {editing &&
+              MODULE_CATALOG.filter((mod) => !layout.some((item) => item.i === mod.id)).map((mod) => (
+                <button
+                  key={mod.id}
+                  onClick={() =>
+                    void onLayout([...layout, { i: mod.id, x: 0, y: 99, w: 4, h: 6, minW: 2, minH: 4 }])
+                  }
+                >
+                  Add {mod.title}
+                </button>
+              ))}
+          </div>
+          <Grid
+            className="canvas"
+            cols={12}
+            rowHeight={28}
+            layout={layout}
+            isDraggable={editing}
+            isResizable={editing}
+            onDragStop={(next) => void onLayout(next)}
+            onResizeStop={(next) => void onLayout(next)}
+            draggableHandle=".module-title"
+          >
+            {layout.map((item) => (
+              <div key={item.i} className="module">
+                <div className="module-title">
+                  <span>{MODULE_CATALOG.find((mod) => mod.id === item.i)?.title ?? item.i}</span>
+                  {editing && (
+                    <button onClick={() => void onLayout(layout.filter((entry) => entry.i !== item.i))}>Remove</button>
+                  )}
+                </div>
+                <div className="module-body">{renderModule(item.i, state, actions)}</div>
+              </div>
+            ))}
+          </Grid>
+        </>
+      )}
+
+      {panel === 'simulator' && sim && (
+        <section className="panel">
+          <h2>Simulator / Mock Mode</h2>
+          <p>Drive the same normalized state the live gRPC stream uses. No Star Citizen required.</p>
+          <label className="switch">
+            <input type="checkbox" checked={config.simulator} onChange={(event) => void save({ simulator: event.target.checked })} />
+            Simulator Mode
+          </label>
+          <div className="sim-grid">
+            <label>
+              Context
+              <select
+                value={sim.context}
+                onChange={(event) => void window.graves.setSimulator({ context: event.target.value as SimulatorControls['context'] }).then(setSim)}
+              >
+                <option value="pilot">Pilot</option>
+                <option value="turret">Turret</option>
+                <option value="on-foot">On-Foot</option>
+              </select>
+            </label>
+            <label>
+              Shield hit
+              <select
+                value={sim.shieldHit ?? ''}
+                onChange={(event) =>
+                  void window.graves
+                    .setSimulator({ shieldHit: (event.target.value || null) as SimulatorControls['shieldHit'] })
+                    .then(setSim)
+                }
+              >
+                <option value="">None</option>
+                <option value="front">Front</option>
+                <option value="back">Back</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+            <Toggle label="Hull damage" value={sim.hullDamage} onChange={(hullDamage) => void window.graves.setSimulator({ hullDamage }).then(setSim)} />
+            <Toggle label="Fuel drain" value={sim.drainFuel} onChange={(drainFuel) => void window.graves.setSimulator({ drainFuel }).then(setSim)} />
+            <Toggle label="Quantum jump" value={sim.quantumJump} onChange={(quantumJump) => void window.graves.setSimulator({ quantumJump }).then(setSim)} />
+            <Toggle label="Gear down" value={sim.gearDown} onChange={(gearDown) => void window.graves.setSimulator({ gearDown }).then(setSim)} />
+            <Toggle label="Lights" value={sim.lights} onChange={(lights) => void window.graves.setSimulator({ lights }).then(setSim)} />
+            <Toggle label="Doors open" value={sim.doorsOpen} onChange={(doorsOpen) => void window.graves.setSimulator({ doorsOpen }).then(setSim)} />
+            <Toggle label="Low oxygen" value={sim.lowOxygen} onChange={(lowOxygen) => void window.graves.setSimulator({ lowOxygen }).then(setSim)} />
+            <Toggle label="Radiation" value={sim.radiation} onChange={(radiation) => void window.graves.setSimulator({ radiation }).then(setSim)} />
+            <Toggle label="High G" value={sim.highG} onChange={(highG) => void window.graves.setSimulator({ highG }).then(setSim)} />
+            <label>
+              Master mode
+              <select
+                value={sim.masterMode}
+                onChange={(event) =>
+                  void window.graves.setSimulator({ masterMode: event.target.value as SimulatorControls['masterMode'] }).then(setSim)
+                }
+              >
+                <option value="SCM">SCM</option>
+                <option value="NAVIGATION">NAV</option>
+              </select>
+            </label>
+            <label>
+              CrimeStat
+              <input
+                type="number"
+                min={0}
+                max={5}
+                value={sim.crimeStat}
+                onChange={(event) => void window.graves.setSimulator({ crimeStat: Number(event.target.value) }).then(setSim)}
+              />
+            </label>
+          </div>
+        </section>
+      )}
+
+      {panel === 'settings' && (
+        <section className="panel settings">
+          <h2>Connection</h2>
+          <label>
+            Host
+            <input value={config.host} onChange={(event) => void save({ host: event.target.value })} />
+          </label>
+          <label>
+            Port
+            <input type="number" value={config.port} onChange={(event) => void save({ port: Number(event.target.value) })} />
+          </label>
+          <label>
+            Passphrase
+            <input type="password" value={config.passphrase} onChange={(event) => void save({ passphrase: event.target.value })} />
+          </label>
+          <p className="help">
+            In Star Citizen: Options → Comms, FOIP, VR & Head Tracking → Game Telemetry = Yes. Copy Game Telemetry
+            Passphrase. Turn on Game Telemetry Actions to let the co-pilot press ship controls. If the port is closed,
+            the game is not running or telemetry is off.
+          </p>
+          <button onClick={() => void window.graves.reconnect()}>Reconnect</button>
+
+          <h2>Voice co-pilot</h2>
+          <label>
+            Wake keyphrase
+            <input value={config.keyphrase} onChange={(event) => void save({ keyphrase: event.target.value })} />
+          </label>
+          <p className="help">Say “{config.keyphrase}, landing gear up” or “{config.keyphrase}, fuel check”. Change Computer to Nettie or any name.</p>
+          <label>
+            Trigger mode
+            <select value={config.triggerMode} onChange={(event) => void save({ triggerMode: event.target.value as AppConfig['triggerMode'] })}>
+              <option value="keyphrase">Keyphrase</option>
+              <option value="ptt">Push-to-Talk</option>
+              <option value="both">Both</option>
+            </select>
+          </label>
+          <label>
+            Push-to-talk hotkey
+            <input value={config.pttHotkey} onChange={(event) => void save({ pttHotkey: event.target.value })} />
+          </label>
+          <label>
+            Overlay hotkey
+            <input value={config.overlayHotkey} onChange={(event) => void save({ overlayHotkey: event.target.value })} />
+          </label>
+          <label>
+            Verbosity
+            <select value={config.verbosity} onChange={(event) => void save({ verbosity: event.target.value as AppConfig['verbosity'] })}>
+              <option value="full">Full Co-Pilot</option>
+              <option value="critical">Critical Only</option>
+              <option value="muted">Muted</option>
+            </select>
+          </label>
+          <label>
+            TTS voice
+            <select value={config.ttsVoice} onChange={(event) => void save({ ttsVoice: event.target.value })}>
+              <option value="">System default</option>
+              {voices.map((voice) => (
+                <option key={voice.name} value={voice.name}>
+                  {voice.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Audio output
+            <select value={config.audioSinkId} onChange={(event) => void save({ audioSinkId: event.target.value })}>
+              <option value="">Default device</option>
+              {sinks.map((sink) => (
+                <option key={sink.deviceId} value={sink.deviceId}>
+                  {sink.label || sink.deviceId}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="help">Callouts use the Web Speech API. On Windows, SAPI voices appear in the list. Route them with the output picker when the browser engine supports setSinkId.</p>
+
+          <h2>Thresholds</h2>
+          <div className="sim-grid">
+            {(
+              [
+                ['shieldWarn', 'Shield warn'],
+                ['shieldCritical', 'Shield critical'],
+                ['hydrogenWarn', 'Hydrogen warn'],
+                ['quantumWarn', 'Quantum warn'],
+                ['oxygenWarn', 'Oxygen warn'],
+                ['gWarn', 'G-load warn']
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key}>
+                {label}
+                <input
+                  type="number"
+                  step="0.05"
+                  value={config.thresholds[key]}
+                  onChange={(event) => void save({ thresholds: { ...config.thresholds, [key]: Number(event.target.value) } })}
+                />
+              </label>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <footer className="command-bar">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!command.trim()) return
+            void window.graves.command(command, 'typed').then((result) => {
+              setLog((prev) => [result.message, ...prev].slice(0, 12))
+              setCommand('')
+            })
+          }}
+        >
+          <input
+            value={command}
+            onChange={(event) => setCommand(event.target.value)}
+            placeholder={`Command Test Bar — try “${config.keyphrase}, shield status” or “landing gear up”`}
+          />
+          <button type="submit">Send</button>
+        </form>
+        <div className="log">
+          {(log.length ? log.slice(0, 4) : ['Co-pilot standing by.']).map((line, index) => (
+            <div key={`${index}-${line}`}>{line}</div>
+          ))}
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+function renderModule(id: string, state: CopilotState | null, actions: TriggerableAction[]) {
+  if (!state) return <p className="empty">Waiting for telemetry…</p>
+  switch (id) {
+    case 'shields':
+      return <ShieldsModule state={state} />
+    case 'hull':
+      return <HullModule state={state} />
+    case 'fuel':
+      return <FuelModule state={state} />
+    case 'flight':
+      return <FlightModule state={state} />
+    case 'quantum':
+      return <QuantumModule state={state} />
+    case 'weapons':
+      return <WeaponsModule state={state} />
+    case 'vitals':
+      return <VitalsModule state={state} />
+    case 'actions':
+      return <ActionsModule actions={actions} onTrigger={(name) => void window.graves.trigger(name)} />
+    case 'debug':
+      return <DebugModule state={state} />
+    default:
+      return null
+  }
+}
+
+function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="switch">
+      <input type="checkbox" checked={value} onChange={(event) => onChange(event.target.checked)} />
+      {label}
+    </label>
+  )
+}
+
+function speak(text: string, config: AppConfig | null): void {
+  if (!config || config.verbosity === 'muted') return
+  const utterance = new SpeechSynthesisUtterance(text)
+  const voice = window.speechSynthesis.getVoices().find((entry) => entry.name === config.ttsVoice)
+  if (voice) utterance.voice = voice
+  window.speechSynthesis.cancel()
+  window.speechSynthesis.speak(utterance)
+  if (config.audioSinkId) {
+    const audio = document.querySelector('audio')
+    const sinkAudio = audio as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }
+    void sinkAudio?.setSinkId?.(config.audioSinkId)
+  }
+}

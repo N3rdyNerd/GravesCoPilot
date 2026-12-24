@@ -1,0 +1,226 @@
+import { join } from 'node:path'
+import {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  screen,
+  Tray
+} from 'electron'
+import { parseLayoutBook } from '../shared/layouts'
+import type { AppConfig } from '../shared/types'
+import { ConfigStore } from './config-store'
+import { SpeechListener } from './speech'
+import { TelemetryService } from './telemetry-service'
+
+let cockpit: BrowserWindow | null = null
+let overlay: BrowserWindow | null = null
+let tray: Tray | null = null
+let store: ConfigStore
+let telemetry: TelemetryService
+const speech = new SpeechListener()
+let pttDown = false
+
+function rendererUrl(page: 'index' | 'overlay'): { url?: string; file?: string } {
+  if (process.env.ELECTRON_RENDERER_URL) {
+    return { url: `${process.env.ELECTRON_RENDERER_URL}/${page === 'index' ? 'index.html' : 'overlay.html'}` }
+  }
+  return { file: join(__dirname, `../renderer/${page === 'index' ? 'index.html' : 'overlay.html'}`) }
+}
+
+function load(win: BrowserWindow, page: 'index' | 'overlay'): void {
+  const target = rendererUrl(page)
+  if (target.url) void win.loadURL(target.url)
+  else if (target.file) void win.loadFile(target.file)
+}
+
+function createCockpit(): void {
+  cockpit = new BrowserWindow({
+    width: 1480,
+    height: 980,
+    minWidth: 1100,
+    minHeight: 720,
+    backgroundColor: '#070b12',
+    title: 'GravesCoPilot',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+  load(cockpit, 'index')
+  cockpit.on('closed', () => {
+    cockpit = null
+  })
+}
+
+function createOverlay(): void {
+  const display = screen.getPrimaryDisplay().workArea
+  overlay = new BrowserWindow({
+    width: 460,
+    height: 250,
+    x: display.x + display.width - 480,
+    y: display.y + 24,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: true,
+    hasShadow: false,
+    focusable: true,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+  overlay.setAlwaysOnTop(true, 'screen-saver')
+  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  applyOverlayLock(store.get().overlayLocked)
+  load(overlay, 'overlay')
+  overlay.hide()
+  overlay.on('closed', () => {
+    overlay = null
+  })
+}
+
+function applyOverlayLock(locked: boolean): void {
+  if (!overlay) return
+  overlay.setIgnoreMouseEvents(locked, { forward: true })
+  overlay.setFocusable(!locked)
+}
+
+function broadcast(channel: string, payload: unknown): void {
+  for (const win of [cockpit, overlay]) {
+    win?.webContents.send(channel, payload)
+  }
+}
+
+function setOverlayVisible(visible: boolean): void {
+  if (!overlay) return
+  if (visible) overlay.showInactive()
+  else overlay.hide()
+  store.update({ overlayVisible: visible })
+  broadcast('overlay:state', { visible, locked: store.get().overlayLocked })
+}
+
+function registerHotkeys(): void {
+  globalShortcut.unregisterAll()
+  const config = store.get()
+  globalShortcut.register(config.overlayHotkey, () => {
+    setOverlayVisible(!overlay?.isVisible())
+  })
+  globalShortcut.register(config.pttHotkey, () => {
+    pttDown = true
+    broadcast('voice:ptt', true)
+    setTimeout(() => {
+      pttDown = false
+      broadcast('voice:ptt', false)
+    }, 4000)
+  })
+}
+
+function startSpeech(): void {
+  const config = store.get()
+  const result = speech.start(config.keyphrase, (text) => {
+    if (pttDown) {
+      void telemetry.handleUtterance(text, 'ptt')
+      return
+    }
+    if (config.triggerMode === 'ptt') return
+    void telemetry.handleUtterance(text, 'speech')
+  })
+  if (!result.ok) broadcast('voice:speak', result.message)
+}
+
+function createTray(): void {
+  const icon = nativeImage.createEmpty()
+  tray = new Tray(icon)
+  tray.setToolTip('GravesCoPilot')
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Show cockpit', click: () => cockpit?.show() },
+      { label: 'Toggle overlay', click: () => setOverlayVisible(!overlay?.isVisible()) },
+      { type: 'separator' },
+      { label: 'Quit', click: () => app.quit() }
+    ])
+  )
+}
+
+function bindIpc(): void {
+  ipcMain.handle('config:get', () => store.get())
+  ipcMain.handle('config:update', (_event, patch: Partial<AppConfig>) => {
+    const next = store.update(patch)
+    telemetry.applyConfig(next)
+    registerHotkeys()
+    startSpeech()
+    if (typeof patch.overlayLocked === 'boolean') applyOverlayLock(patch.overlayLocked)
+    if (typeof patch.overlayVisible === 'boolean') setOverlayVisible(patch.overlayVisible)
+    return next
+  })
+  ipcMain.handle('telemetry:snapshot', () => telemetry.snapshot())
+  ipcMain.handle('telemetry:trigger', (_event, actionName: string) => telemetry.trigger(actionName))
+  ipcMain.handle('telemetry:reconnect', () => telemetry.start())
+  ipcMain.handle('voice:command', (_event, payload: { text: string; source: 'speech' | 'typed' | 'ptt' }) =>
+    telemetry.handleUtterance(payload.text, payload.source)
+  )
+  ipcMain.handle('simulator:set', (_event, patch) => {
+    telemetry.setSimulatorControls(patch)
+    return telemetry.getSimulatorControls()
+  })
+  ipcMain.handle('simulator:get', () => telemetry.getSimulatorControls())
+  ipcMain.handle('overlay:toggle', () => {
+    const visible = !overlay?.isVisible()
+    setOverlayVisible(Boolean(visible))
+    return Boolean(visible)
+  })
+  ipcMain.handle('overlay:lock', (_event, locked: boolean) => {
+    store.update({ overlayLocked: locked })
+    applyOverlayLock(locked)
+    broadcast('overlay:state', { visible: Boolean(overlay?.isVisible()), locked })
+  })
+  ipcMain.handle('layouts:export', () => JSON.stringify(store.get().layouts, null, 2))
+  ipcMain.handle('layouts:import', (_event, json: string) => {
+    const layouts = parseLayoutBook(JSON.parse(json))
+    const next = store.update({ layouts })
+    telemetry.applyConfig(next)
+    return next
+  })
+}
+
+app.whenReady().then(() => {
+  store = new ConfigStore()
+  telemetry = new TelemetryService(store.get())
+  telemetry.on('state', (state) => broadcast('telemetry:state', state))
+  telemetry.on('status', (status) => broadcast('telemetry:status', status))
+  telemetry.on('actions', (actions) => broadcast('telemetry:actions', actions))
+  telemetry.on('speak', (text) => broadcast('voice:speak', text))
+  telemetry.on('callout', (event) => {
+    broadcast('voice:callout', event)
+    broadcast('voice:speak', event.text)
+  })
+
+  bindIpc()
+  createCockpit()
+  createOverlay()
+  createTray()
+  registerHotkeys()
+  telemetry.start()
+  startSpeech()
+})
+
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll()
+  speech.stop()
+  telemetry.stop()
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})

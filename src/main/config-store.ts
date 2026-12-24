@@ -1,0 +1,50 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { app } from 'electron'
+import { defaultConfig } from '../shared/config'
+import type { AppConfig } from '../shared/types'
+
+export class ConfigStore {
+  private readonly path: string
+  private data: AppConfig
+
+  constructor() {
+    this.path = join(app.getPath('userData'), 'gravescopilot.json')
+    this.data = this.read()
+  }
+
+  get(): AppConfig {
+    return this.data
+  }
+
+  update(patch: Partial<AppConfig>): AppConfig {
+    this.data = {
+      ...this.data,
+      ...patch,
+      thresholds: { ...this.data.thresholds, ...(patch.thresholds ?? {}) },
+      layouts: patch.layouts ?? this.data.layouts
+    }
+    this.write()
+    return this.data
+  }
+
+  private read(): AppConfig {
+    try {
+      const parsed = JSON.parse(readFileSync(this.path, 'utf8')) as Partial<AppConfig>
+      const base = defaultConfig()
+      return {
+        ...base,
+        ...parsed,
+        thresholds: { ...base.thresholds, ...(parsed.thresholds ?? {}) },
+        layouts: parsed.layouts ?? base.layouts
+      }
+    } catch {
+      return defaultConfig()
+    }
+  }
+
+  private write(): void {
+    mkdirSync(dirname(this.path), { recursive: true })
+    writeFileSync(this.path, JSON.stringify(this.data, null, 2))
+  }
+}

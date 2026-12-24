@@ -1,0 +1,37 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { AppConfig, ConnectionStatus, CopilotState, TriggerableAction } from '../shared/types'
+import type { SimulatorControls } from '../shared/simulator/engine'
+
+const api = {
+  getConfig: (): Promise<AppConfig> => ipcRenderer.invoke('config:get'),
+  updateConfig: (patch: Partial<AppConfig>): Promise<AppConfig> => ipcRenderer.invoke('config:update', patch),
+  getSnapshot: (): Promise<{ state: CopilotState; status: ConnectionStatus; actions: TriggerableAction[] }> =>
+    ipcRenderer.invoke('telemetry:snapshot'),
+  trigger: (actionName: string): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('telemetry:trigger', actionName),
+  command: (text: string, source: 'speech' | 'typed' | 'ptt'): Promise<{ spoken?: string; message: string }> =>
+    ipcRenderer.invoke('voice:command', { text, source }),
+  setSimulator: (patch: Partial<SimulatorControls>): Promise<SimulatorControls> => ipcRenderer.invoke('simulator:set', patch),
+  getSimulator: (): Promise<SimulatorControls> => ipcRenderer.invoke('simulator:get'),
+  reconnect: (): Promise<void> => ipcRenderer.invoke('telemetry:reconnect'),
+  toggleOverlay: (): Promise<boolean> => ipcRenderer.invoke('overlay:toggle'),
+  setOverlayLocked: (locked: boolean): Promise<void> => ipcRenderer.invoke('overlay:lock', locked),
+  exportLayouts: (): Promise<string> => ipcRenderer.invoke('layouts:export'),
+  importLayouts: (json: string): Promise<AppConfig> => ipcRenderer.invoke('layouts:import', json),
+  onState: (handler: (state: CopilotState) => void) => subscribe('telemetry:state', handler),
+  onStatus: (handler: (status: ConnectionStatus) => void) => subscribe('telemetry:status', handler),
+  onActions: (handler: (actions: TriggerableAction[]) => void) => subscribe('telemetry:actions', handler),
+  onSpeak: (handler: (text: string) => void) => subscribe('voice:speak', handler),
+  onCallout: (handler: (event: { id: string; text: string; critical: boolean }) => void) => subscribe('voice:callout', handler),
+  onPtt: (handler: (down: boolean) => void) => subscribe('voice:ptt', handler),
+  onOverlay: (handler: (state: { visible: boolean; locked: boolean }) => void) => subscribe('overlay:state', handler)
+}
+
+function subscribe<T>(channel: string, handler: (payload: T) => void): () => void {
+  const listener = (_event: unknown, payload: T) => handler(payload)
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
+
+contextBridge.exposeInMainWorld('graves', api)
+
+export type GravesApi = typeof api

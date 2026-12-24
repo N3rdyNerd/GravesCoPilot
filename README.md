@@ -1,1515 +1,173 @@
-<p align="center">
-  <img src="web/assets/emblem.jpg" width="110" alt="Quantum Wake emblem">
-</p>
+# GravesCoPilot
 
-<h1 align="center">Quantum Wake</h1>
+**Graves Collective Ship Co-Pilot** for Star Citizen Alpha 5.0.
 
-<p align="center">
-  <b>Your Star Citizen flights, ships, contracts and plans, on one dashboard.</b><br>
-  It reads the logs and game files already on your PC. No account, nothing uploaded.
-</p>
+GravesCoPilot is a Windows desktop MFD and voice co-pilot. It reads the game's
+official local gRPC Telemetry API, draws a ship-agnostic cockpit, and can press
+non-combat ship controls through `TriggerGameAction`. Nothing is uploaded.
 
-<p align="center">
-  <a href="https://github.com/peans99/QuantumWake/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows_10_%2F_11-0078D6?style=for-the-badge"></a>
-  <a href="https://apps.microsoft.com/detail/9NVQ4KN17KB8"><img alt="Get it from the Microsoft Store" src="https://img.shields.io/badge/Get_it_from-Microsoft_Store-0078D6?style=for-the-badge"></a>
-  <a href="#linux"><img alt="Also on Linux" src="https://img.shields.io/badge/Also_on-Linux-46617a?style=for-the-badge"></a>
-</p>
+This project is unofficial and independent. It is neither endorsed nor
+supported by Roberts Space Industries or Cloud Imperium Games.
 
-<p align="center">
-  <a href="https://github.com/peans99/QuantumWake/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/peans99/QuantumWake/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Data stays local" src="https://img.shields.io/badge/data-stays%20local-46617a">
-</p>
+## What you need
 
-<p align="center">
-  <img src="docs/images/tour.gif" width="900" alt="A tour of the dashboard: Now, Map, the 3D view, the Command deck, the Itinerary, the fleet in 3D, the Market, armour in 3D and Contracts">
-</p>
+- Windows 10/11
+- Star Citizen Alpha 5.0, or **Simulator Mode** if the game is not running
+- Game Telemetry turned on when you want live data
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="50%"><a href="https://youtu.be/FVlt2f8WKXM"><img src="https://img.youtube.com/vi/FVlt2f8WKXM/maxresdefault.jpg" width="420" alt="Watch the Quantum Wake overview on YouTube"></a><br><b><a href="https://youtu.be/FVlt2f8WKXM">Overview</a></b> · 2 minutes</td>
-    <td align="center" valign="top" width="50%"><a href="https://youtu.be/crMjpOnyruI"><img src="https://img.youtube.com/vi/crMjpOnyruI/maxresdefault.jpg" width="420" alt="Watch every Quantum Wake feature on YouTube"></a><br><b><a href="https://youtu.be/crMjpOnyruI">Every feature</a></b> · 12 minutes</td>
-  </tr>
-</table>
+## Turn on Star Citizen 5.0 telemetry
 
-## Pick up where you left off
+1. Launch Star Citizen and open **Options → Comms, FOIP, VR & Head Tracking**.
+2. Scroll to the end of the list.
+3. Set **Game Telemetry** to **Yes**.
+4. Set **Game Telemetry Actions** to **Yes** if you want landing gear, lights,
+   doors, power, and master-mode buttons to work.
+5. Set **Game Telemetry Debug Info** to **Yes** if you want the Performance
+   module (FPS, GPU, VRAM, network).
+6. Click **Game Telemetry Passphrase** and paste it into GravesCoPilot
+   **Settings**.
+7. Load into the universe. The main menu often accepts a connection and then
+   sends no frames.
 
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/now.png"><img src="docs/images/now.png" alt="The Now page"></a><br><b>Now</b> · your last place, ship and wake-up point</td>
-    <td width="50%" valign="top"><a href="docs/images/map.png"><img src="docs/images/map.png" alt="The map"></a><br><b>Map</b> · everywhere you have been, and the nearest refuel, repair or clinic</td>
-  </tr>
-</table>
+The service listens on `127.0.0.1:2942` by default. Every call sends:
 
-## Plan the next run
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/operations.png"><img src="docs/images/operations.png" alt="The Command deck"></a><br><b>Command deck</b> · work under way, and everything you can start</td>
-    <td width="50%" valign="top"><a href="docs/images/itinerary.png"><img src="docs/images/itinerary.png" alt="The Itinerary"></a><br><b>Itinerary</b> · a flight plan stop by stop, hauling runs merged in</td>
-  </tr>
-  <tr>
-    <td valign="top"><a href="docs/images/routes.png"><img src="docs/images/routes.png" alt="Routes"></a><br><b>Routes</b> · cargo runs sized to your ship, rep runs to the next rank</td>
-    <td valign="top"><a href="docs/images/reputation.png"><img src="docs/images/reputation.png" alt="Reputation"></a><br><b>Reputation</b> · your rank with every organisation</td>
-  </tr>
-</table>
-
-## Ships and gear in 3D, from your own install
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/ship3d.png"><img src="docs/images/ship3d.png" alt="A ship in the 3D view"></a><br><b>3D view</b> · any ship, vehicle, gun or armour, loadout swappable</td>
-    <td width="50%" valign="top"><a href="docs/images/fleet3d.png"><img src="docs/images/fleet3d.png" alt="The fleet in 3D"></a><br><b>Your fleet</b> · every ship you own on one floor, in its own paint</td>
-  </tr>
-  <tr>
-    <td valign="top"><a href="docs/images/armour3d.png"><img src="docs/images/armour3d.png" alt="An armour set in 3D"></a><br><b>Armour</b> · a whole suit in one colourway</td>
-    <td valign="top"><a href="docs/images/compare.png"><img src="docs/images/compare.png" alt="Ships compared by size"></a><br><b>Size comparison</b> · ships side by side at real scale</td>
-  </tr>
-</table>
-
-Models come from your game's `Data.p4k`, so they match the patch you play. Nothing is downloaded.
-
-## In the cockpit
-
-<a href="docs/images/cockpit.png"><img src="docs/images/cockpit.png" alt="The overlay, the Cougar MFD pages, a Stream Deck profile and voice commands"></a>
-
-An overlay over the game, pages for Cougar MFDs, a Stream Deck profile built from your own keybindings, and voice commands. All optional, all Windows.
-
-<table>
-  <tr>
-    <td width="33%" valign="top"><a href="docs/images/mfd-nav.png"><img src="docs/images/mfd-nav.png" alt="The MFD Navigation page"></a><br><b>Navigation</b> · the next stop and where you are</td>
-    <td width="33%" valign="top"><a href="docs/images/mfd-target.png"><img src="docs/images/mfd-target.png" alt="The MFD Target page"></a><br><b>Target</b> · the ship you have locked, red while hostile</td>
-    <td width="33%" valign="top"><a href="docs/images/mfd-charge.png"><img src="docs/images/mfd-charge.png" alt="The MFD Fracture charge page"></a><br><b>Fracture charge</b> · the mining laser against its window</td>
-  </tr>
-</table>
-
-Each Cougar frame gets its own page, with captions over the frame's buttons. More pages in the [MFD guide](docs/mfd-mode.md#what-it-looks-like).
-
-## Your play, counted
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/contracts.png"><img src="docs/images/contracts.png" alt="Contracts"></a><br><b>Contracts</b> · every contract by issuer: finished, dropped, failed</td>
-    <td width="50%" valign="top"><a href="docs/images/sessions.png"><img src="docs/images/sessions.png" alt="Sessions"></a><br><b>Sessions</b> · every session with its ship, jumps, contracts and server</td>
-  </tr>
-  <tr>
-    <td valign="top"><a href="docs/images/ledger.png"><img src="docs/images/ledger.png" alt="The Ledger"></a><br><b>Ledger</b> · money in and out, as the logs record it</td>
-    <td valign="top"><a href="docs/images/market.png"><img src="docs/images/market.png" alt="The Market"></a><br><b>Market</b> · where each commodity sells, beside your own trades</td>
-  </tr>
-</table>
-
-## Kit, parts and game data
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/loadout.png"><img src="docs/images/loadout.png" alt="The Loadout"></a><br><b>Loadout</b> · what you carry, as the log last saw it</td>
-    <td width="50%" valign="top"><a href="docs/images/garage.png"><img src="docs/images/garage.png" alt="The Garage"></a><br><b>Garage</b> · a ship's fitted parts and what they add up to</td>
-  </tr>
-  <tr>
-    <td valign="top"><a href="docs/images/missions.png"><img src="docs/images/missions.png" alt="Missions"></a><br><b>Missions</b> · every contract in the game files, with issuer and pay</td>
-    <td valign="top"><a href="docs/images/loot.png"><img src="docs/images/loot.png" alt="Loot"></a><br><b>Loot</b> · where any item drops, from the game's own loot tables</td>
-  </tr>
-</table>
-
-<details>
-<summary><b>More pages</b>: Armoury, suit calculator, climate, mining, encounters, events, logbook, crew, fleet, 3D models, Stream Deck</summary>
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/armoury.png"><img src="docs/images/armoury.png" alt="The Armoury"></a><br><b>Armoury</b> · guns, armour and attachments from your game files</td>
-    <td width="50%" valign="top"><a href="docs/images/suit.png"><img src="docs/images/suit.png" alt="The suit calculator"></a><br><b>Suit calculator</b> · what a suit weighs, carries and lets you take in G</td>
-  </tr>
-  <tr>
-    <td valign="top"><a href="docs/images/climate.png"><img src="docs/images/climate.png" alt="Climate"></a><br><b>Climate</b> · which suits cope on each planet and moon</td>
-    <td valign="top"><a href="docs/images/mining.png"><img src="docs/images/mining.png" alt="Mining"></a><br><b>Mining</b> · where to look for each ore, and what a rock is worth</td>
-  </tr>
-  <tr>
-    <td valign="top"><a href="docs/images/encounters.png"><img src="docs/images/encounters.png" alt="Encounters"></a><br><b>Encounters</b> · the NPC waves and hold cargo a contract can send</td>
-    <td valign="top"><a href="docs/images/events.png"><img src="docs/images/events.png" alt="Events"></a><br><b>Events</b> · the points behind each event bar</td>
-  </tr>
-  <tr>
-    <td valign="top"><a href="docs/images/logbook.png"><img src="docs/images/logbook.png" alt="The Logbook"></a><br><b>Logbook</b> · sessions, purchases and discoveries, newest first</td>
-    <td valign="top"><a href="docs/images/crew.png"><img src="docs/images/crew.png" alt="Crew"></a><br><b>Crew</b> · who you flew with, and how often</td>
-  </tr>
-  <tr>
-    <td valign="top"><a href="docs/images/fleet.png"><img src="docs/images/fleet.png" alt="The Fleet"></a><br><b>Fleet</b> · the ships you fly, with flight counts and claim times</td>
-    <td valign="top"><a href="docs/images/models.png"><img src="docs/images/models.png" alt="3D models"></a><br><b>3D models</b> · every hull your install can draw, by maker</td>
-  </tr>
-  <tr>
-    <td valign="top"><a href="docs/images/streamdeck.png"><img src="docs/images/streamdeck.png" alt="Stream Deck settings"></a><br><b>Stream Deck</b> · pick commands, preview the keys, install the profile</td>
-    <td valign="top"></td>
-  </tr>
-</table>
-</details>
-
-## Get started
-
-1. **[Download QuantumWake.exe](https://github.com/peans99/QuantumWake/releases/latest)** and open it. No install, no account, no separate .NET.
-2. It finds Star Citizen (LIVE, PTU or EPTU) and reads your log history. A long history takes a few minutes.
-3. Right-click the tray icon and open the dashboard, or go to <http://127.0.0.1:31337>.
-
-> **Your game, your data.** Everything is read and kept on your PC. Online
-> extras such as current market prices are off until you turn them on.
-
-<details>
-<summary>Rather install from the Microsoft Store?</summary>
-
-**[Get Quantum Wake from the Microsoft Store](https://apps.microsoft.com/detail/9NVQ4KN17KB8).**
-The Store installs it, signs it and keeps it up to date, so there is no
-unknown-publisher warning. Each release reaches the Store after Microsoft
-certifies it, usually a day or two after it appears here. Then carry on from
-step 2 above.
-</details>
-
-<details>
-<summary>Rather have an installer?</summary>
-
-Download `QuantumWake-<version>-win-x64.msi` from the same page. It installs
-into your own profile without asking for an administrator, adds a Start menu
-entry, and can be removed from Apps and features. Later versions install over
-it.
-</details>
-
-<details>
-<summary>Windows shows an unknown-publisher warning</summary>
-
-The executable is not code-signed. If you downloaded it from the release page
-above, choose <b>More info → Run anyway</b>. Every release is scanned by
-Microsoft Defender during the release build; that is a malware scan of the
-published files, not a publisher identity check.
-</details>
-
-<details>
-<summary>Star Citizen is installed somewhere unusual</summary>
-
-Quantum Wake looks on every fixed drive. If it still cannot find the game, run:
-
-```powershell
-QuantumWake.exe --path "D:\...\StarCitizen\LIVE"
 ```
-</details>
+authorization: Bearer <passphrase>
+```
 
-<details>
-<summary>Where to find things</summary>
+If GravesCoPilot cannot connect:
 
-| When you want to… | Open… |
-|---|---|
-| Check your last location, ship or wake-up point | **Now** |
-| Find a station, city, outpost or nearby service | **Map** |
-| Lay out a flight plan, or merge a hauling run into one | **Itinerary** |
-| Read the live feed, or a screenshot you just took | **Log** |
-| Plan the work: the Command deck, a cargo or rep run, contracts, reputation, checklists, blueprints, mining, Wikelo trades or an event | **Operations** |
-| Review a flight, session, place, server, crewmate or death | **Flight** |
-| Follow money in and out, your cargo, or commodity prices | **Economy** |
-| Look up ships, components, items, missions, encounters, loot odds or crafting, or open any hull in 3D | **Reference** |
-| See your ships, fittings, loadout and stash, bench a part in the Garage, or compare guns, add up a suit and check it against a climate in the Armoury | **Hangar** |
-| Keep a small answer visible in Star Citizen | **Overlay** |
-</details>
+| What you see | What to do |
+| --- | --- |
+| Nothing on the port | Start the game, or turn Simulator Mode on. |
+| Unauthenticated | Paste the current passphrase. Regenerating it in-game drops the old one. |
+| Connected, no frames | Leave the menu and spawn in. |
+| Actions do nothing | Turn on **Game Telemetry Actions**. |
 
-## Optional extras
+You can also enable the service in `user.cfg`:
 
-| Extra | What it does | Turn it on |
-|---|---|---|
-| **Overlay** | Short answers on top of the game. Needs **Borderless Windowed**. | Tray icon, or `Ctrl+Alt+O` |
-| **Cockpit HUD** | Navigation, tasks, cargo, contracts and the live feed on paired Cougar MFDs. | `Ctrl+Alt+M` · [guide](docs/mfd-mode.md) |
-| **Voice commands** | Say "gear down" or "full power to shields" and the app presses the game's key. | Settings → Voice & callouts · [list](docs/voice-commands.md) |
-| **Stream Deck** | A 15-key or XL profile built from your own keybindings, in folders. | Settings → Stream Deck · [guide](docs/stream-deck.md) |
-| **Screenshots** | Reads a saved screenshot or a copied `/showlocation`: kiosk balance, fitted parts, rep, hauling legs. | **Log** page |
-| **Live screen reading** | The same readings without taking a screenshot, while the game is in front. | Asked once at start; switch on the **Log** page |
+```
+server.game.telemetry.enabled = 1
+server.game.telemetry.passphrase = MySecret123
+server.game.telemetry.trigger.actions.enabled = 1
+server.game.telemetry.debug.displayinfo = 1
+```
 
-<details>
-<summary>Overlay keys</summary>
+## Simulator Mode
 
-`Ctrl+Alt+O` shows or hides it. Its pin button makes it click-through;
-`Ctrl+Alt+←/→` changes page, `Ctrl+Alt+F` expands it and `Ctrl+Alt+C` shrinks
-it to a two- or three-line strip.
-</details>
+Turn **Simulator / Mock Mode** on from the toolbar or Settings. The mock emits
+the same normalized state as the live stream, so every module, callout, and
+voice command can be tested without Star Citizen:
 
-<details>
-<summary>What voice and screen reading do with your PC</summary>
+- directional shield hits
+- hull damage
+- hydrogen and quantum fuel drain
+- quantum spooling and jump countdown
+- NAV / SCM master mode
+- landing gear, lights, and doors
+- on-foot vitals, oxygen, radiation, and G-load
+- CrimeStat
 
-**Voice.** Listening is done by Windows' own speech recogniser, on your PC;
-nothing is recorded or sent. Commands press the game's key only while Star
-Citizen is in front. Say "Quantum Wake copilot on", or hold a push-to-talk key.
+## Cockpit MFD
 
-**Screen reading.** While Star Citizen is the window in front, a frame is read
-about every two seconds, every second while a ship is targeted, and then thrown
-away. What is kept is what was read, never the picture: the Fleet Manager, the
-map, a loadout, a kiosk, a refinery, the hangar's freight terminal, the
-Contracts and Rep apps, your balance and each rock scanned. The Sessions
-debrief also gets the rocks you worked, and, only if you turn on **Keep a
-record of fights**, the ships you locked. The app never opens the game's
-process, reads its memory or presses a key for this. Linux never offers it.
-What is kept, and where, is in the [privacy policy](docs/privacy.md).
-</details>
+The full window is a snap-to-grid canvas. Turn on **Edit layout** to drag,
+resize, add, or remove modules.
 
-## Linux
+Layouts are stored separately for **Pilot**, **Turret**, and **On-Foot**. The
+app switches when telemetry context changes. **Pin layout** holds one canvas
+while you edit.
 
-Quantum Wake runs on Linux for pilots who play Star Citizen under Wine or
-Proton. The dashboard, the log and game-data readers, screenshots and copied
-locations all work there. The overlay, the cockpit HUD and joystick input stay
-on Windows: all three are built on Windows desktop components, and they are
-not what a Linux pilot is missing.
+**Export layout** copies JSON to the clipboard so a Graves Collective default
+can be shared with the crew. **Import layout** loads that JSON back.
 
-<details>
-<summary>Install, start, stop and update on Linux</summary>
+Starter modules:
 
-### Before you start
+1. Shield Faces
+2. Hull & Warnings
+3. Fuel Reserves
+4. Flight Instruments
+5. Quantum Drive
+6. Weapons & Countermeasures
+7. Player Vitals & Status
+8. Quick Action Pad
+9. Performance / System Readout
 
-- **A working Star Citizen install under Wine.** Quantum Wake reads the game's
-  own files, so the game has to be installed and started at least once. The
-  Linux Users Group is the reference for that: its
-  [LUG Helper](https://github.com/starcitizen-lug/lug-helper) installs the
-  game, and its wiki's
-  [recommended distributions](https://wiki.starcitizen-lug.org/Tips-and-Tricks#recommended-distros)
-  are Fedora, Arch, EndeavourOS, openSUSE Tumbleweed, Bazzite, the latest
-  Ubuntu release, Debian Testing and Gentoo; it advises against LTS releases
-  such as Debian Stable, Ubuntu LTS, Mint, Pop!_OS, Zorin, openSUSE Leap and
-  Manjaro. Its preflight check raises `vm.max_map_count` to 16777216 and the
-  open-file hard limit to 524288, which the game needs and Quantum Wake does
-  not touch. Quantum Wake was built and measured against an install the LUG
-  Helper made on Fedora 44.
-- **An x86-64 distribution with glibc 2.27 or later**, which is every
-  distribution above. The Linux download carries its own copy of .NET, so
-  nothing is installed for the dashboard; it needs `libicu` (the dashboard's
-  number and date formats come from it) and `libstdc++` (the screenshot
-  reader), both present on a desktop install. Microsoft lists Fedora 43 and
-  44, Ubuntu 22.04 to 26.04, Debian 13, openSUSE Leap 16 and RHEL 8 to 10 as
-  [supported by .NET 10](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md);
-  Arch is not on the list and runs it.
-- **For copied `/showlocation` results:** `wl-clipboard` on Wayland (Fedora KDE
-  ships it as `wl-paste`), or `xclip` or `xsel` on X11. Without one the
-  dashboard says the clipboard cannot be read; screenshots still can.
-- **The command-line tool** in the same archive is not self-contained: it needs
-  the .NET 10 runtime (`dotnet-runtime-10.0` on Fedora and Ubuntu). The
-  dashboard does not.
+A missing reading is labelled. A bare zero is not used as a stand-in for "the
+game did not send this".
 
-### Start
+## Compact overlay
 
-Download `QuantumWake-<version>-linux-x64.tar.gz` from the
-[release page](https://github.com/peans99/QuantumWake/releases/latest), then:
+`Ctrl+Shift+H` (configurable) toggles a borderless, transparent, always-on-top
+HUD. While locked it is click-through. Unlock it to move or resize, then lock
+it again for flight.
+
+## Voice co-pilot
+
+Callouts are local and rule-based: shields, fuel, quantum travel, G-load,
+oxygen, radiation, and temperature. Each alert has a cooldown and hysteresis
+so it does not chatter. Verbosity is **Full Co-Pilot**, **Critical Only**, or
+**Muted**.
+
+### Custom wake keyphrase
+
+Pick any wake word in Settings. The default is `Computer`. Examples:
+
+- `Computer, landing gear up`
+- `Nettie, gear down`
+- `Computer, fuel check`
+- `Nettie, shield status`
+- `Computer, crime stat`
+
+Trigger modes:
+
+- **Keyphrase** — hands-free, `<keyphrase> <command>`
+- **Push-to-Talk** — configurable hotkey opens a short listen window
+- **Both**
+
+On Windows, recognition uses the built-in `System.Speech` engine and a closed
+grammar built from your keyphrase. It works offline and needs no API keys.
+The **Command Test Bar** at the bottom of the window runs the same parser on
+any OS.
+
+Ship commands go to `TriggerGameAction` (`v_toggle_landing_system`, `v_lights`,
+`v_toggle_all_doors`, power, master mode, and whatever
+`ListTriggerableActions` returns). Status queries speak the current telemetry
+back.
+
+TTS uses the Web Speech API / Windows voices. Pick a voice and an output
+device in Settings.
+
+## Architecture
+
+- **Telemetry Service** — gRPC client, simulator, normalizer, reconnects
+- **Co-Pilot Voice Provider** — callouts, keyphrase parser, TTS; an AI voice
+  can plug in later without touching the MFD
+- **Layout / State Store** — context layouts and JSON share; a LAN tablet view
+  and Fleet Link can plug in for v2
+
+Vendored schemas live in `proto/` and come from the official
+[Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk). See
+`proto/README.md` and `LICENSE-CIG.txt`.
+
+## Develop
 
 ```bash
-tar xzf QuantumWake-*-linux-x64.tar.gz
-cd QuantumWake
-./quantumwake
+npm install
+npm test
+npm run typecheck
+npm run build
+npm run dev
 ```
 
-Open <http://127.0.0.1:31337> once the terminal prints `Now listening on` and
-`Application started. Press Ctrl+C to shut down`. Nothing opens a browser for
-you and there is no tray icon. It finds the game inside the Wine prefix on its
-own: a LUG Helper install is read from the helper's settings, and otherwise it
-looks in `$WINEPREFIX`, `~/Games`, `~/.wine`, Steam's Proton prefixes, Bottles
-and Heroic. If it comes up empty, the dashboard says which prefixes it searched
-and asks for the folder, which can be the prefix itself, the `LIVE` folder
-under its `drive_c`, or the `C:\...` path copied from the RSI launcher.
+Windows installer (on Windows, or a CI Windows runner):
 
 ```bash
-./quantumwake --path ~/Games/star-citizen     # the prefix, or .../StarCitizen/LIVE
-./quantumwake --Port 31395                    # another port
-./quantumwake --Lan true                      # reachable from another device
+npm run dist
 ```
 
-Its data lives in `~/.local/share/Quantumwake` (or under `$XDG_DATA_HOME`), and
-the .NET host unpacks its native libraries to `~/.net/quantumwake/` (42 MB) on
-the first start. The first time you switch screenshot reading on it fetches
-the two text-recognition models (14 MB) into that data folder.
+That writes `dist/GravesCoPilot-Setup.exe`.
 
-On the machine this was built on, a Fedora 44 virtual machine, the start took
-anywhere from 2 to 90 seconds before the ready line, all of it inside .NET's
-own host start-up: an empty ASP.NET application shows the same spread there.
-Wait for the ready line rather than reloading the page.
+## License
 
-### Stop
-
-`Ctrl+C` in the terminal stops it, within two seconds in every measurement;
-closing the terminal stops it too. From anywhere else, `pkill quantumwake`. A
-second `./quantumwake` while one is running prints
-`Quantum Wake is already running at http://127.0.0.1:31337` and exits.
-
-To have it start with your session and run in the background, a systemd user
-service does it:
-
-```bash
-mkdir -p ~/.config/systemd/user
-cat > ~/.config/systemd/user/quantumwake.service <<'EOF'
-[Unit]
-Description=Quantum Wake dashboard
-
-[Service]
-ExecStart=%h/QuantumWake/quantumwake
-Restart=on-failure
-
-[Install]
-WantedBy=default.target
-EOF
-systemctl --user enable --now quantumwake      # start now and at every login
-systemctl --user stop quantumwake              # stop; journalctl --user -u quantumwake shows its log
-```
-
-Adjust `ExecStart` to wherever you unpacked it.
-
-### Update and remove
-
-The dashboard still checks for new versions and tells you, but it does not
-replace itself on Linux; unpack the new archive over the old folder. To remove
-Quantum Wake, delete the unpacked folder, `~/.local/share/Quantumwake` and
-`~/.net/quantumwake`, and disable the user service if you created one.
-</details>
-
-
-## What Quantum Wake reads
-
-| Source | What it can add |
-|---|---|
-| **Your logs** | Sessions, travel, ships, contracts, party activity, inventory sightings and confirmed transactions. |
-| **Your game install** | Names, items, commodities, recipes, mining deposits, place descriptions and facilities. |
-| **Saved screenshots or copied locations** | Optional dated readings when you explicitly ask for them. |
-| **The game's screen, live** | Optional, Windows only: the same readings as a screenshot without taking one, plus rocks worked and, if you ask, a record of fights. |
-| **Optional community services** | Current prices, shop listings, ship details and wider map/mining coverage. |
-
-The data database lives in `%LOCALAPPDATA%\Quantumwake`. Nothing is written
-inside Star Citizen unless you explicitly install **item labels** or
-**StarStrings**. Both make a backup before replacing the game's English text
-file.
-
-## A few useful limits
-
-- It is a logbook, not a live position tracker. Locations come from arrivals,
-  inventory and quantum-travel records, and say when they are inferred.
-- Current Star Citizen logs do not provide a complete killboard, automatic mining
-  history or a complete wallet history. The app labels estimates and partial
-  totals instead of filling gaps with zeroes. Reading the screen live fills
-  part of the first two, for the time it is on: the ships you locked and the
-  rocks you worked, not anything you were not looking at.
-- Crew and event totals are floors: players or contracts without the necessary
-  log entries cannot be counted.
-
-
-## Updates, removal and help
-
-The tray icon checks for updates when you ask it to, downloads a new build and
-restarts the app. Some updates re-read your history; release notes call that out.
-
-To remove Quantum Wake, delete `QuantumWake.exe`, or uninstall it from Apps and
-features if you used the installer, then delete `%LOCALAPPDATA%\Quantumwake`,
-which holds your history and is left in place so a reinstall keeps it. Remove item labels from the app first if you
-installed them. The Microsoft Store edition is the exception: if it is the only
-copy you have had, its history is kept inside the Store app and uninstalling
-deletes it, so copy the folder **Settings → What was read** names first if you
-want to keep it. Linux removal is under [Linux](#linux).
-
-**Settings → Report a problem** makes a small diagnostic file. It contains
-parser counts, game builds and integration state, but not logs, account
-identifiers, handles, folder names or API keys. You can inspect it before
-attaching it to an issue.
-
-## For contributors
-
-The desktop app runs on Windows 10 or 11, and the dashboard and command-line
-tool also run on Linux (see [Linux](#linux)). WebView2 is required for the
-overlay and is
-included with Windows 11; Windows 10 users can install it from
-[Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
-
-<details>
-<summary>Build and test from source</summary>
-
-```powershell
-.\start.ps1                     # tray icon, dashboard and overlay
-.\start.ps1 -NoOverlay          # server only
-.\start.ps1 -Lan                # allow another device on the network
-.\start.ps1 -Rescan             # rebuild the log cache
-.\start.ps1 -Path "D:\...\StarCitizen\LIVE"
-
-dotnet test Quantumwake.slnx -c Release
-```
-
-The [.NET 10 SDK](https://dotnet.microsoft.com/download) is only needed to build
-from source. The command-line parser can export newline-delimited JSON with
-`dotnet run --project src\Quantumwake.Cli -c Release -- --events`.
-
-See [all documentation](docs/README.md) for the game-data reader, log format,
-architecture, screen reading, simulator, data sources and release process.
-</details>
-
-## Licence and credits
-
-The code is licensed under [Apache 2.0](LICENSE). The name and logo are not
-licensed. Manufacturer artwork comes from the official Star Citizen Fankit and
-has separate terms; see [NOTICE](NOTICE) before redistributing it.
-
-Quantum Wake builds on community knowledge and tools from StarLogs, all-slain,
-SCStats, SCPlay, scdatatools, unp4k and others. StarStrings is made by MrKraken.
-The complete attribution list is in [docs/credits.md](docs/credits.md).
-
-Star Citizen®, Roberts Space Industries® and Cloud Imperium® are registered
-trademarks of Cloud Imperium Rights LLC. Quantum Wake is an unofficial fan
-project and is not affiliated with or endorsed by Cloud Imperium Games.
-
-## Release notes
-
-Releases before 1.0 are in [docs/release-history.md](docs/release-history.md).
-
-### 1.2.129
-
-- **Place Stream Deck keys by dragging them from the list.** In Settings →
-  Stream Deck, drag a command from the list onto any key of the profile
-  preview: it is ticked and goes exactly there, and whatever was on that key
-  moves to the first free one. The preview turns to the right folder as you
-  start dragging. Drag a key from the preview back onto the list to take it
-  off the deck.
-
-### 1.2.128
-
-- **Stream Deck folders line up, and you can drag keys where you want them.**
-  Keys that differ only by their verb now stand in one column - Toggle Mining
-  above Set Mining, Increase above Decrease, Next above Previous - instead of
-  one after another along the row. In Settings → Stream Deck, drag any key or
-  folder in the profile preview to another cell; drop it on *More* to send it
-  to the next page. The profile you download or open is laid out exactly as
-  the preview shows it, the arrangement is remembered with your choice, and
-  *Arrange for me* puts a folder back.
-
-- **Free keys no longer run out at 44.** Commands without a key used to be
-  offered Right Ctrl or Right Alt with a numpad key or F1-F12, and once
-  earlier imports had used all 44 of those, every other command read *no
-  free key left*. The list now goes on to the rest of the numpad (+ - * / .)
-  and Insert, Delete, Home, End, Page Up and Page Down with the same two
-  keys, then Right Shift with a function key. Keys already given keep their
-  place.
-
-- **The MFD changes page on its own far less.** Out of the box only a fight
-  (a lock, a missile, taking hits) turns the page. Landing, the mining laser
-  charging and being on foot now light the button that leads to their page
-  instead - it glows for a few seconds, then stays lit - and the page stays
-  where you put it. MFD setup has a tick for each under *Follow the action*
-  if you want the old behaviour back for any of them. A ticked reason has to
-  last a moment before it moves the page, the frame waits fifteen seconds
-  after giving your page back before taking it again for anything but a
-  fight, and pressing away from a page it chose means you keep yours until
-  that reason is over - in a fight too, where it used to pull you back.
-- **Out of the seat, the MFD's FLIGHT page becomes BODY.** Health, oxygen,
-  food and water as rings that go amber and red where the overlay starts
-  warning, with heart rate, body temperature, gravity, the outside
-  temperature and whether the air is breathable. The FLIGHT button reads
-  BODY while you are on foot or in EVA, the ship's switches around the page
-  go blank, and the picture fades across to the flight instruments when you
-  sit back down - one page that changes with you rather than a button of
-  its own. On foot the frame that follows the action lights that button, or,
-  with *On foot* ticked in MFD setup, turns to it and back to your page when
-  you sit down.
-
-- **The test bench can show on your own MFD screens.** `bench.ps1 -MyMfd`
-  copies your MFD panels (which monitor, where, which Cougar), the overlay's
-  place and tabs and your voice settings into the bench every time it
-  starts, so a run plays on the MFDs you fly with. Your sessions and your
-  telemetry address are left alone.
-
-- **Four more test-bench runs to loop.** *Systems drill* works every switch
-  the deck and the MFD light up, one after another, on the pad. *Bounty hunt*
-  plays a real Bounty Hunters Guild contract from accept to pay. *Survival
-  trek* walks out with no air in the cold until oxygen, heart rate, body
-  temperature, thirst and hunger all have something to say. *Trade loop*
-  flies three buy-and-sell legs with hydrogen running down. Only matters if
-  you use the bench (`bench.ps1`).
-- **The Telemetry page's You card reads like a suit display.** Health,
-  oxygen, nutrition and hydration are rings that turn amber and then red at
-  the same levels the overlay strip starts mentioning them; heart rate, body
-  temperature, gravity, the outside temperature and the air are tiles, and the
-  heart icon beats at your own rate. Where you are, your role and your balance
-  sit across the top.
-- **Choose what the Telemetry page shows.** A row of switches at the top
-  (Flight, Power, Ship, You) hides or brings back each part. The overlay and
-  the dashboard each remember their own choice, so the overlay can show only
-  You while the dashboard shows everything.
-- **A Telemetry page, and an overlay tab for it.** Flight → Telemetry shows
-  the whole reading at once: the MFD's FLIGHT and POWER pictures side by
-  side, then your ship (gear, flight mode, lights, doors, fuel, boost, how
-  many guns are ready) and yourself (health, oxygen, nutrition, hydration,
-  body temperature, heart rate, gravity, the air outside, your balance).
-  Only what the game sends is shown. In the overlay it is a tab of its own,
-  switched on once for layouts saved before it existed and drawn in one
-  column to fit the window; untick it in Settings → Overlay to hide it.
-  Like the Instruments card, it needs game telemetry turned on.
-- **Door controls on the Stream Deck and the MFD.** A new *Doors* folder on
-  the Stream Deck has Open, Close and the Doors toggle in one row, and
-  Unlock, Door Locks and Lock below them. On the MFD the POWER page's two
-  free left buttons are now DOORS and LOCKS. With game telemetry on, the
-  door keys light while the doors stand open and the lock keys while they
-  are locked; the MFD boxes DOORS and LOCKS the same way. The game sends
-  one open state and one lock state for the whole ship, and neither has
-  yet been seen changing in a real stream, so treat the lamps as untested
-  until you have watched them follow a door.
-- **Give a key to a Stream Deck command that has none.** A Stream Deck key
-  presses a keyboard key, so a command with no key in Star Citizen made a
-  button that did nothing. The Stream Deck page now lists the commands in
-  the folders you picked that have no key, with a free key for each, and
-  binds them on a second, confirming click, the same way MFD setup does.
-  Your keybindings are backed up first; while the game is running it saves
-  an import file instead, loaded with `pp_rebindkeys`. Any other command
-  without a key has a *Give it a key* button beside it.
-- **The Instruments card shows in the overlay again.** A layout saved while
-  this build left telemetry out had the card switched off without ever
-  showing its tick. It is switched on once; switch it off in Settings →
-  Overlay and it stays off.
-
-- **Game telemetry is back in, and it is your choice.** It stays off until
-  you turn it on, in Settings → Game telemetry, in the start question, or
-  from the Stream Deck page. Star Citizen sends it only when its `user.cfg`
-  says so, and Quantum Wake can now do both halves of that for you: add the
-  lines, or take them out again. It adds two, `grpc.client.server.enabled = 1`
-  that the live game reads today and `server.game.telemetry.enabled = 1` that
-  Star Citizen 5.0 reads, so the same file keeps working when 5.0 arrives.
-  The page names the file it changes, and the file as it was is kept beside
-  it. Restart the game after a change. With Quantum Wake's switch off but
-  the lines still in the file, Settings says the game is still sending and
-  offers to take them out.
-- **Choose whether your Stream Deck keys use telemetry.** A new tick on the
-  Stream Deck page, *Light keys from the game's telemetry*, starts where your
-  telemetry setting is. Left unticked, the profile has no lamps or counts and
-  the keys never ask Quantum Wake anything; they only press. Ticked while
-  telemetry is not set up, the page says what is missing and one *Set it up*
-  button turns it on and adds the `user.cfg` lines. The choice is remembered
-  with the rest of your deck.
-- **The Stream Deck's Shields and Power folders are laid out like the ship.**
-  The keys used to fill each page in list order, so the six shield faces came
-  out as a row and the pips as a jumble. Now the faces stand round *Shield
-  Reset* the way they sit on the ship (Front above, Back below, Left and
-  Right either side, Top and Bottom in their own column), and each face key
-  has its own picture of the ship with that side drawn heavy. Power puts the
-  pips in a column per system, + above MAX above −, weapons in red, engines
-  in amber, shields in teal, with Reset Pips and the power throttle beside
-  them. If you picked Shield Power, it also sits next to the faces. The page
-  preview shows the same layout. Rebuild your profile to get it, and let
-  Open in Stream Deck install the new plugin (1.2.2.0) when it asks.
-- **Lamps and counts on the Stream Deck now reach the ready-made keys.**
-  The landing gear, lights, decouple, power and assist lamps, and the decoy
-  and noise counts, were only being given to keys added from *All game
-  commands*. The ready-made keys that almost every profile is built from
-  never asked, so they stayed dark. Rebuild your profile to get them.
-- **Pip and shield face keys say OFF while that system has no power,** in
-  amber in the corner, so you can see when a press would do nothing. The
-  game sends whether shields, weapons and engines are powered, but not how
-  many pips each has or how strong each shield face is, so the keys can't
-  show those numbers. Like the other lamps, this needs game telemetry
-  turned on.
-
-- **The Target page shows the whole locked ship.** The turning 3D model
-  stood so close that a nose, a tail or a wingtip ran off the frame for
-  part of every turn; a long hull such as the Drake Marauder lost both ends
-  at once. The camera now stands just far enough back for the ship to stay
-  whole all the way round, worked out for each hull and the frame's shape.
-
-- **The MFD's Flight and Power pictures on the Now page and in the overlay.**
-  For pilots without a Cougar MFD, an Instruments card draws the same
-  speed dial, altitude tape, climb and G, and the ship with its shield,
-  engines, guns, fuel and countermeasures, from the game's telemetry. Pick
-  Flight or Power on the card. On an approach it turns to Flight by itself
-  and comes to the front, as Target does on a lock. It shows only while
-  you sit in a ship and the game is sending, and like everything else from
-  telemetry only once you have turned it on.
-- **Telemetry and Star Citizen 5.0.** On the 5.0 test server the game does
-  not serve the telemetry stream at the moment, and there is no word yet of
-  when it comes back. Everything that reads it says so rather than showing
-  stale or empty figures: with nothing arriving, the MFD's Flight and Power
-  pages stay pages of switches that still press them in the game, and deck
-  keys look as they always did.
-- **Three MFD drawings no longer run into themselves.** On Target, a
-  hostile ship close in filled its range dial with a solid amber wedge that
-  sat under the distance figure; now only the arc is drawn. On Shields, the
-  side view's hull touched the *RIGHT* label of the top view. On Power, the
-  *SHLD ON* caption sat on the shield bubble. Every page was checked from 300
-  to 900 pixels and at larger text, with details open, in a fight and with a
-  callout up; nothing else overlapped.
-- **Handing the Cougar buttons to Quantum Wake now works while the game is
-  running.** The game adds an import file to your keybindings instead of
-  replacing them, and the file only left the Cougar bindings out, so loading
-  it changed nothing and Star Citizen kept the buttons. The file now clears
-  each Cougar button explicitly, the way the game writes a cleared button
-  itself. If you confirmed with the game open before this version, confirm
-  again so the import file is written the new way, then load it. Giving the
-  buttons back puts each binding where the cleared line was. Removing a stick
-  binding on the Controls pages is written the same way.
-- **The Cougar switch no longer looks like it ignored you.** With Star
-  Citizen open, confirming *Quantum Wake* (or *Star Citizen*) cannot change
-  your keybindings, so the app saves an import file for the game to load. The
-  switch is read from your keybindings, so it went straight back to where it
-  was. Now the side you chose is outlined as waiting, with the exact
-  `pp_rebindkeys` command to type in the game console, and the Confirm button
-  says beforehand that it will only save an import file while the game is
-  running. Close the game first and the change takes effect at once.
-- **MFD setup describes Follow the action as it now works:** one frame,
-  Target on a lock, a missile or hits, Flight only when landing.
-- **The test bench now stands in for the game.** A copy of the app started by
-  the bench counts the game as running, and an MFD button or a voice command
-  goes to the bench instead of pressing a key, so you can test the MFD with
-  Star Citizen closed. The bench's made-up ship answers the way the game
-  would: the gear goes up (showing *moving* first), lights and decouple
-  flip, a decoy comes off the count, power turns the ship off. The bench page
-  lists each press and what it did. No key is ever sent to another window
-  while this is on. The Stream Deck still presses real keys, so it is not
-  covered.
-- **Only one MFD changes page on its own, and only when it matters.** The
-  frame that follows the action (the right one unless MFD setup says
-  otherwise; the other never moves unless you press it) now turns to
-  **Target** as soon as the game's missile or hit warning lights up, without
-  needing screen reading, and goes back a few seconds after they go dark. It
-  turns to **Flight** only when you are coming in to land: a take-off with
-  the gear still down no longer pulls it to Flight.
-- **The test bench can loop.** Tick *Loop* beside a scenario run and it
-  starts again when it ends, with a new contract each lap, until you press
-  Stop. A new run, **Busy evening**, is made for it: a contract, a purchase,
-  thirst and hunger, a systems check (night vision, lights, gimbals,
-  shields), a jump, a missile lock and two kills with an overheating cooler,
-  hydrogen running low, a landing, a sale and the pay, oxygen running out on
-  a walk outside, then an ambush, death and a medical bed. Leave it running
-  to watch the MFDs, deck lamps and callouts react.
-
-- **The Live MFD pages are laid out the standard way.** The top row is the
-  Live menu on every Live page (Target, Callouts, Flight, Power and the new
-  Shields), and the ship's switches go down both sides. Gear, VTOL, lights
-  and decouple moved from the top of Flight to its right column; engines,
-  shields, weapons and flight ready did the same on Power. Buttons 8 and 10
-  are still Done and More wherever a page has no switch there.
-- **A Shields page.** Raise the front, rear, left, right, top or bottom face
-  from the frame, or balance them, each on the side of the frame it raises.
-  The ship is drawn from above and from the side with the faces you raised;
-  the game does not report face levels, so the picture shows your presses,
-  and Balance clears it.
-- **Flight reads high altitude.** Above 1 km the altitude tape switches to
-  kilometres on a scale that fits (18 km reads on a 25 km tape), with the
-  height beside the ship. Near the ground it is the landing tape as before.
-- **Your flight record opens the dashboard.** Now shows two weeks of your
-  recorded sessions and in-game time, with a shortcut to Session history.
-  Page headers use simpler rules and mixed-case type, with the familiar menu
-  symbols and ship wakes still in view.
-- **Choose who runs the Cougar buttons.** MFD setup has a switch,
-  **Quantum Wake | Star Citizen**. Star Citizen also reads the Cougars as
-  joysticks, so a button it has an action on does two things at once, and the
-  MFD pages leave those buttons alone. Choose Quantum Wake and each of those
-  actions moves to a keyboard key (the one it already has, or a free one), so
-  every button is the pages' and the app presses the game's keys for you.
-  Choose Star Citizen and the same bindings go back on the Cougars as they
-  were, even if they were plugged in a different order since. Your keybindings
-  are backed up first. While the game runs, you get an import file to load
-  with `pp_rebindkeys` instead.
-- **An MFD button never clicks your guns.** An action with no keyboard key
-  of its own, only the game's default mouse button, is now given a free key
-  instead. Jump Drive - Request Jump falls back to the left mouse button,
-  which in a pilot seat fires.
-
-- **Live MFD readings show when their feeds go stale.** Screen reading and
-  ship telemetry have separate status indicators. Old locks, flight figures
-  and fracture readings drop out and stop driving automatic page changes.
-- **Live pages are easier to scan.** Target leads with the ship name, stance
-  and range. Flight keeps both approach warnings in view and only flags gear
-  up when telemetry confirms it. Callouts keep the spoken line in one place,
-  and Power gives each caution lamp room for its label.
-
-- **A calmer MFD display.** The menu legends share one rail, the active key
-  is marked on the edge facing the screen, and larger readings stand out
-  without heavy boxes. Page changes have a short fade when you switch by
-  hand, with instant changes for automatic alerts and reduced motion.
-  Event, shopping, and other readings now stay available when their feeds
-  finish loading together.
-
-- **Game telemetry, read by the app.** Star Citizen can tell programs on
-  your PC the state of your ship and suit about 16 times a second: the ship
-  you sit in, gear, coupled or not, speed, hydrogen, warning lights, guns,
-  countermeasures, health, oxygen and your aUEC balance. Settings has a new
-  **Game telemetry** group to switch reading it on; it is off until you do,
-  and it only listens on this PC. The game serves it only when its `user.cfg`
-  has the line `grpc.client.server.enabled = 1`. The card says whether yours
-  has it and can add it for you, keeping a copy of the file as it was, and the
-  game picks it up the next time it starts. While it is on, the card shows
-  what the game is sending, so you can see it working. The first thing to
-  use it is the voice gear commands, below.
-- **"Gear down" and "gear up" know where your gear is.** With game
-  telemetry on, saying either checks the gear first. If it is already there,
-  or on its way, nothing is pressed. If it is the other way, the landing gear
-  toggle (N by default) is pressed, so both work without giving the game's
-  separate deploy and retract actions keys of their own, which they have none
-  of by default. If you did give them keys, yours are used. Without telemetry
-  they work as before. The voice commands list shows "checks the gear first"
-  beside them while it is on.
-- **"Shields on" and "shields off" work without a key of their own.** The
-  game gives its separate shields-on and shields-off actions no keyboard key,
-  so voice could not press them. With game telemetry on, they now check
-  whether the shields are up and press the shield power toggle (O by default)
-  only when that goes the way you asked. "Shields off" still asks you to
-  confirm. Keys you gave them yourself are still used.
-- **Stream Deck keys that light up.** With game telemetry on, the keys for
-  the landing gear, VTOL, decouple, lights, gimbal lock, the power switches,
-  night vision, G-safe, ESP, the speed limiter and proximity assist show a
-  small lamp: green when on, dim when off, amber while the gear or VTOL is
-  moving. The last four are new keys in the Extended folder. A lamp never changes what the key presses, and
-  with telemetry off, or the game at the menu, the keys look as they always
-  did. The Decoy and Noise keys also show how many are left, in amber when
-  you are down to three, and a ground vehicle's Boost key shows its reserve.
-  The plugin is now 1.2.1.0 and installs over the old one; rebuild your
-  profile for the keys to light, since older profiles do not know to ask.
-- **The game's own warnings, spoken.** With game telemetry on and the voice
-  on, Quantum Wake says "Missile inbound" when the missile warning lights,
-  "Taking hits" when the hit warning does, "Hydrogen low" below 20%, and
-  "Oxygen low" below a quarter of your suit's oxygen. Each is said once and
-  again only after it has cleared, and each has its own row in Settings →
-  Callouts. They need no screen reading: the voice can now be turned on with
-  only telemetry on. When both are on, the missile warning is said once, not
-  twice.
-- **Your exact balance, and money the logs missed.** With game telemetry
-  on, Cash on hand on the Ledger and the Now page is the game's own figure,
-  to the aUEC, marked live while the game is sending it. Every change in it
-  is checked against the ledger: a move no log line explains, such as a fee,
-  a fine, an insurance claim or a trade the logs do not record, is listed
-  under Cash on hand with its amount and when it happened.
-- **The ship you are actually in.** With game telemetry on, the ship on the
-  Now page, the MFD and the overlay is the one whose seat you are in, with
-  your role ("pilot", "gunner"), not the last one the logs saw you retrieve.
-  On foot it goes back to the last ship retrieved, as before.
-- **FLIGHT and POWER pages on the MFD, F/A-18 style.** Every button around
-  these two pages is one switch of your ship. Its name is boxed while the game
-  says it is on and blinks while the gear or VTOL is moving, and a press flips
-  it. The middle of each page is drawn like a cockpit display. FLIGHT has
-  gear, VTOL, lights, decoupled, G-safe, ESP, speed limiter, proximity assist
-  and night vision around a speed dial, a radar-altitude tape with your ship
-  drawn at its height over the ground (gear legs showing when they are out),
-  a climb and sink bar and a G dial marking your peak. Gear still up below
-  100 m on the way down, a fast sink near the ground, and the proximity
-  warning show in amber. POWER has engines, shields, weapons, flight ready,
-  decoys, noise and gimbal lock around your ship seen from above: the shield
-  bubble lit when the shields are up, the engines glowing when they are on, a
-  green light on each gun that is ready. Rings show hydrogen, boost and the
-  decoys and noise left, and the ship's ten warning lights sit underneath as
-  a caution panel (green when fine, amber, red); the Decoy and Noise buttons
-  carry the count too. The fifth top button crosses between
-  the two. Only what the game reports is shown: it does not send the pip
-  split or the shield faces' levels, so there are no pip or face buttons. The
-  frame that follows the action turns to FLIGHT by itself below 300 m on a
-  descent or with the gear out. Both sit in the MFD menu that was called
-  Combat and is now Live, next to Target and Callouts; a button you had set
-  to that menu, or to a page from an earlier test build, still works.
-- **Ship and Session are drawn too.** Ship shows the ship you are in
-  the way the Garage pictures it (your chosen paint, else the stock paint,
-  else its silhouette), beside its size, how many sorties and hours the logs
-  saw you fly it, and what it is for. When the game's tables give a claim
-  time, the expedited wait and the free one are two bars on one scale, the
-  fee beside the first. Session puts the evening on a twelve-hour clock face,
-  an arc from when the logs saw it start to now, with deaths and
-  incapacitations as red and amber pips and where you would wake up.
-- **Six more MFD pages are drawn.** Mission has a ring for the
-  contract's objectives (or the plan's stops when the journal counts none)
-  beside the plan's stops along a line, the next one lit, with the reward and
-  how long you have been on it. Contract has a segment per objective, lit as
-  each is done, how long ago you took it, and a pip for each other contract
-  open. Event progress draws each of the campaign's bars with a tick at every
-  tier, filled to the points your logbook's completed contracts reach, which
-  is a floor, and says so. Money shows cash on hand (marked as an estimate
-  when it was carried forward from a screenshot), the hourly rate, and the
-  last fourteen days of money the logs priced, in above the line and out
-  below. Mining draws a bar per place for what a rock is worth, the place
-  you are at lit. Shopping draws a bar per list with a segment per item seen.
-  A page with nothing to draw still says why in words, as before.
-- **Target, Nav, Cargo and Fracture charge are drawn, like FLIGHT and
-  POWER.** Target puts the locked ship over a range dial to 10 km, with
-  whether it is closing or opening and how fast, worked out from the range
-  read a few seconds apart. Beside it are its stance as a lamp (red hostile),
-  how its hull looks on a three-step bar (sound, damaged, critical), its
-  speed, and its EM, IR and cross-section. Nav draws your route as a strip
-  from where you are to each stop, spaced by the straight-line distance
-  between bodies, glowing while you are in quantum, with a three-bar lamp for
-  how sure the logs are of where you are. Cargo draws the load planned at
-  each stop still to come (a stop with no SCU figure is a dashed box with a
-  question mark, not a zero) beside what you bought and sold at counters this
-  session. It is still your plan and your receipts, never the hold. Fracture
-  charge has the crack as a ring and the charge as UNDER, WINDOW or OVER with
-  the one you are in lit, plus a pip for each rock cracked. Each picture
-  only shows what the page already read, and its headline sits under it.
-  The rest of each page's lines are behind More details.
-- **MFD menus fit the Cougar without scrolling.** Home and the five menus
-  under it were big cards two to a row, and on a Cougar's opening the fifth
-  was below the edge. Each menu is now a row of legends, icon and name,
-  sitting under the top button that opens it, numbered with that button, and
-  underneath one line per option with what it holds right now. The Live menu
-  carries a green lamp when its feeds are coming in and a dark one when they
-  are off, and its FLIGHT and POWER lines say whether game telemetry is
-  arriving, so you can tell before pressing whether the page will have
-  anything on it.
-- **Your suit against the air outside.** With game telemetry on, the Now
-  page shows the outside temperature the game reports, whether the air is
-  breathable, your body temperature, and the temperature range of the armour
-  you are wearing. When the air is outside that range it turns amber and says
-  by how much, and the voice says "Outside suit range", once per trip out. A
-  mix of sets is judged by its narrowest piece and says so, because how the
-  game combines them is not in its files.
-- **Give the MFD's switches keys in one go.** G-safe, ESP, the speed
-  limiter and proximity assist have no keyboard key in a default profile, so
-  their buttons show dimmed with a dashed frame and say so when pressed. MFD
-  setup has a new "Ship functions with no key" section that lists each with
-  a free key; press "Give them free keys" and confirm. A Cougar button that
-  Star Citizen itself is bound to keeps its name on the page, in amber, but
-  the press is left to the game, because it would do two things at once; the
-  page says how many there are and how to free them.
-- **Free your Cougar buttons for the MFD.** If Star Citizen has its own
-  actions bound to the Cougar buttons, MFD setup now lists them, each with
-  the keyboard key it would move to: the one it already has, or a free one.
-  Press "Move them to the keyboard" and confirm, and the buttons belong to
-  the MFD alone. Your keybindings are backed up first, and while the game is
-  running you get a file to load in its console instead. The actions keep
-  working from their keyboard keys, and each one can be put on any MFD
-  button in setup.
-- **Every key the app presses, set in one place.** Settings → Controls has a
-  new **Keyboard & mouse** tab that lists every action voice commands, the
-  MFD's FLIGHT and POWER pages and your Stream Deck press, what presses each,
-  and the key it will press. The ones with no key come first. Press **Set**
-  and then the key, chord or mouse button you want; the tab warns you if the
-  game already uses that key for something else. One button gives every
-  action without a key a free one. The Actions tab can now give any action a
-  key or mouse button the same way. Changes are written together, after a
-  backup, or as a file to import while the game is running.
-- **Mouse buttons count.** An action you keep on a mouse button is now
-  pressed with it by voice and the MFD pages, instead of being listed as
-  having no key. Where an action has both, the keyboard key is still the
-  one pressed.
-- **Destroyed ships by their names.** A ship destroyed or disabled in your
-  log now reads "Hornet F7C Mk II destroyed" in the Now page's recent events
-  and the session debrief, not "ANVL_Hornet_F7C_Mk2_9000000001 destroyed".
-  Older sessions get the names too, without being read again.
-- **Contracts name the company that gave them.** The contracts list, the
-  Now page, Standings and the reputation cards used to take the issuer from
-  the first word of the contract's id, so a contract could be credited to
-  "Iasi" (an event, not a company), "HH" beside "Head Hunters", or "Haul
-  Cargo". They now use the contractor the game itself names for that
-  contract: an Iasi contract shows as Foxwell Enforcement, Adagio Holdings
-  or whichever company handed it out, and its finished work counts on that
-  company's reputation card. Older sessions read the same way at once.
-- **Stream Deck folder pictures.** Folders such as Vehicles - Cockpit,
-  MFDs, Seats, View and Mobiglas showed the ground-vehicle picture; they now
-  show the flight or utilities one, and Turret, Lights and E.V.A get a
-  picture instead of the blank one. Exported profiles pick this up; the
-  plugin itself does not need reinstalling.
-- **Mining places by their names.** The Mining page listed some places by
-  the game's internal labels: AaronHalo, Nyx GlaciemRing, Stanton2c Belt.
-  They now read Aaron Halo, Glaciem Ring, Keeger Belt and Yela Belt, and the
-  Nyx and Pyro fields show their system, so Pyro's fields use Pyro's own
-  quality range. A radar ping in the Glaciem Ring or Keeger Belt is now read
-  against what spawns there. Pyro's Cool and Warm fields are named nowhere
-  in the game and keep their labels.
-- **The Logbook says when it counts only the latest entries.** It shows the
-  newest 150 entries, so in a busy range its session count and trade total
-  covered only those but read as the whole range. When the list is full it
-  now says so.
-- **One log count everywhere.** The top bar and the channel list counted
-  the backups but not the current Game.log, so they were one short of
-  Settings → What was read. All of them count both now.
-- **Your keybindings are kept before every change.** Changes written
-  straight into the profile were already backed up first. Changes written as
-  a file to import while the game runs were not; now they are too. Every
-  change made from the Keyboard & mouse tab, MFD setup or voice spare keys
-  says where the copy is. **Controls → Backups** holds every kept version:
-  download it as a file, add one from a file (another PC's, say), restore
-  one with the game closed, or export one for the game to import. The
-  Keyboard & mouse tab now links straight to it.
-- **Game telemetry is offered at start.** The question that asks about
-  reading the screen and voice commands now asks about game telemetry too,
-  off unless you tick it. It can also add the line the game needs to its
-  `user.cfg` (keeping a copy of the file as it was) when that line is
-  missing. On a new install it comes right after the first setup. If you
-  already turned telemetry on, you are not asked.
-- **The start question shows only what it means to ask.** An option it
-  meant to leave out, such as voice on a copy that cannot listen, could
-  still appear; now it does not.
-- **In the seat, on the Now page.** With game telemetry on, the Current
-  status card has a new reading with what the game says about the ship and
-  body you are in. In a ship: speed, hydrogen, boost, flying or landed,
-  coupled, gear, guns ready, decoys and noise left, and every warning light
-  that is lit. Always: health, oxygen, hydration, nutrition, and on foot
-  your heart rate. A figure that is getting low turns amber, then red. It
-  hides itself when nothing is streaming and can be switched off under the
-  card's ⚙ like the other readings. Quantum fuel is not there because the
-  game does not send it on 4.10.3.
-- **The overlay strip speaks up only when something is low.** A fourth line
-  appears while hydrogen is under half, health under three quarters, oxygen
-  under half, hydration or nutrition under 30%, a HIT or MISL light is on
-  (with your decoys and noise left), or another warning light is at its
-  worst level. PROX and THR are left out: on a normal evening they light up
-  around every pad and during ordinary flight.
-- **Hydration, glucose and oxygen callouts, with a sense of humour.** When
-  hydration or nutrition drops below a quarter, the voice tells you, in one
-  of three lines each ("Hydration low. Even your sweat is thirsty.",
-  "Glucose low. Eat something before you start chewing the controls."). It
-  is said once and again only after you have eaten or drunk. "Oxygen low"
-  now has three lines too ("Oxygen low. Did you forget your helmet
-  again?"), and each still starts with the warning. Each has its own row in
-  Settings → Callouts. In the game both gauges sit full for about an hour
-  after eating or drinking, then fall, hydration faster.
-- **No more "outside suit range" while the game loads.** For about twelve
-  seconds after you spawn, the game reports the outside temperature as
-  absolute zero (-273.15 °C) as a stand-in, and the app took it for real air
-  and called your suit out of range every time. That reading is now ignored
-  until a real one arrives.
-- **The suit callout says which way, with a joke.** "Too cold for this suit.
-  Your toes have filed for divorce." or "Too hot for this suit. You are
-  slowly becoming soup.", three lines each, in turn.
-- **The Current status card remembers a reading you turned off.** "Wake up
-  at" came back on every time the page loaded; now what you untick stays
-  unticked, and only readings added later start on.
-- **For checking it from a terminal**, the CLI in the zip has
-  `--telemetry`, `--telemetry-replay` and `--telemetry-schema`, which says
-  whether a patch changed the format. What the stream carries, and what it
-  cannot do (no position, no quantum fuel, no actions on 4.10.3), is in
-  [docs/telemetry.md](docs/telemetry.md).
-
-### 1.2.69
-
-- **Ships and ground vehicles on a shopping list.** The finder on Shopping
-  now offers every ship and ground vehicle a showroom sells in the game, 177
-  of them with today's prices, from the Aurora to the Caterpillar, Cyclones
-  and Ursas included. Each shows its nearest or cheapest showroom beside it,
-  like any item. On the list, a ship line says where to buy it and for how
-  much, opens the ship's window when clicked, and counts as one ship in the
-  list's total when no amount is written. The prices come from UEX, so UEX
-  prices have to be on in Settings. The list cannot tell whether you already
-  own the ship, so tick the line once you have it. Astro Armada, Area18's
-  showroom, is now placed at Area18 on the map and in a trip plan. Shops at
-  Levski, Orbituary and Ruin Station are still not on the map, as before.
-
-- **Shield faces on the Stream Deck.** A new Shields folder holds Front,
-  Back, Left, Right, Top and Bottom, and Reset. The game gives none of them a
-  key, so they show greyed until you bind them in game under Vehicles -
-  Shields and Countermeasures; build the profile again afterwards and they
-  work. If you had already picked your keys, the new folder is ticked for you.
-- **Pictures of the Cougar MFD pages.** The [MFD guide](docs/mfd-mode.md#what-it-looks-like)
-  now opens with six of them: Home, Navigation, Mission, Target, Fracture
-  charge and a callout card. Three of them are also on the front page under
-  In the cockpit. Nothing in the app changed.
-
-### 1.2.66
-
-- **Stream Deck: Scan and Tractor Beam folders, and mode keys where you
-  use them.** Scan has its own folder - scan mode, ping, scan, angle, and
-  the scan panel's tabs, pages and contacts - and Tractor Beam holds the
-  hand beam (pull in, push out, rotate, detach, throw) and the ship
-  tractor's distance. NAV, SCM and Quantum mode keys sit in Flight, Guns
-  and Missiles in Combat, and Mining and Salvage gain **Next Mode**: since
-  4.10.3 the game binds M to stepping through the industrial modes and
-  leaves Mining Mode and Salvage Mode with no key, so on a default setup
-  the old mode keys could not be sent. The direct mode keys need a key bound
-  in game first; until then the page shows them greyed with the reason.
-  On a 15-key deck, Mining and Salvage now spill one key onto a More page.
-  Your last choice of commands is kept, with the new keys ticked in it as a
-  first visit would tick them; what you had unticked stays off. Rebuild your
-  profile to get them; Open in Stream Deck updates the plugin for the new
-  tractor beam picture.
-- **Each line on a shopping list can name its own store.** A list's
-  destination is one place for everything, and a run is often two: the
-  weapons at one station, a part only sold at another. A line's store wins
-  over the destination, the card shows it as the place to buy with that
-  store's price, and **Plan trip** lands there for it whether the run is
-  chosen for nearest, cheapest or fewest stops, fitting the rest of the
-  list around it. Editing the list or a Garage fit updating it keeps the
-  stores already chosen.
-- **An AI assistant can set them.** Over the MCP connection a new list can
-  give each line a store, a line added later can say where, and the new
-  `choose_store` tool sets or clears one line's store on an existing list -
-  or, with no line, the whole list's destination, which a list made without
-  one could not be given afterwards. A store can be a counter or a place;
-  a place takes its cheapest counter for that line. One the price feed does
-  not list the line at is kept as asked and the assistant is told so.
-  The Shopping page itself has no control for a line's store yet.
-- **An assistant can save Garage builds and set your savings goal.** It
-  can list the builds you have saved, save a new fit for a ship under a
-  name, or change a saved one slot by slot - each part is checked against
-  what the slot takes, and a part that does not fit is refused - and it
-  says what the fit does to power, cooling, shields and guns. The build
-  appears among the ship's builds in the Garage; nothing is fitted in game.
-  It can also set or clear the goal Now counts towards. The "What should
-  I fit on this ship" prompt now offers to save its recommendation as a
-  build.
-- **Quantum Wake is on the Microsoft Store.** The page now links to
-  [the Store listing](https://apps.microsoft.com/detail/9NVQ4KN17KB8), for
-  anyone who would rather have the Store install and update it than download
-  the executable.
-- **Two videos show it working:** a
-  [two-minute overview](https://youtu.be/FVlt2f8WKXM) and a
-  [twelve-minute tour of every feature](https://youtu.be/crMjpOnyruI), both
-  linked from the top of this page.
-
-### 1.2.62
-
-- **Plan trip on a shopping list picks nearest, cheapest or fewest stops.**
-  The run used to send every line to its cheapest counter wherever it was;
-  a uniform list wanted seven counters from Seraphim to Everus Harbor. A
-  switch over the chooser now picks **Nearest** (each line at the counter
-  closest to you), **Cheapest**, or **Fewest stops** (the default: the
-  same list fits in two). Every counter shows how far it is, measured from
-  where you are in game, or where your last session ended when you are not
-  in game, and every counter that sells a line is considered rather than
-  the twelve cheapest.
-- **Finding something to add is a search, nearest first.** The dropdown of
-  2,565 names on the new-list form is a search box: type part of a name and
-  each match says where it is sold, how far away and for how much, with the
-  same Nearest / Cheapest / Fewest stops switch. Typed nothing, it shows
-  what is sold where you are.
-- **A list says when you probably have a line already.** When your stash
-  holds the same item in another colour or version - ORC-mkV armour in Red
-  when the list says Grey - the line says so and where, without ticking it.
-- **More shops are on the map.** Counters the price feed names after a
-  station's short name - "FPS Armor Tressler", "Pharmacy Everus", "Platinum
-  Baijini" - now land at Port Tressler, Everus Harbor, Baijini Point,
-  Seraphim Station and three Pyro rest stops: 61 counters that had no place,
-  and so no distance.
-
-- **Mining callouts wait for mining.** "Rock cracked" was still said with
-  no rock about - twice in a Pisces at Lorville. The callouts now only
-  start while the game's logs have you in something that carries a mining
-  head (a Prospector, MOLE, Golem, ROC and the like; a ship too new for the
-  reference data still counts), and a crack is only called once the charge
-  has sat in the window, as it must on a real rock. Every false rock this
-  install had recorded fails that test, so the Sessions debrief stops
-  counting them. Hand mining on foot goes quiet with this.
-
-- **No more "Overcharge, back off" when you are not mining.** The same
-  yellow box behind the phantom rocks could be read as a charge over the
-  window, and the voice said so - on foot in New Babbage, with no ship.
-  An overcharge is now only called once the charge has been in the window
-  or the bar has begun to fill, as it must on a real rock, and the one
-  false overcharge already recorded no longer counts as a rock worked.
-
-- **Help find what the app mistakes for a mining bar.** A new switch under
-  Read from the game on the Log page, **Keep pictures of false mining
-  bars**, keeps two pictures each time the reader follows something it took
-  for the charge bar and the charge never does anything: the part of the
-  screen around it, with what it followed outlined in pink, and a small
-  copy of the whole screen. Off until you turn it on, at most 20, never of a
-  real rock, and they stay on your PC. They can show whatever was on
-  screen, chat included, so look before you share one.
-
-- **The About page reads properly again.** The version ran across the
-  Game install and Dashboard columns beside it on the Store build, the
-  Discord and privacy links were dark blue on the dark panel, and the
-  Dashboard address always said 31337 whatever port it was on.
-- **Links are readable everywhere.** Every plain link in the app - "Settings"
-  on Fleet and Loadout, "Fleet" on Hangar, the StarStrings page on Item
-  labels - was the browser's own blue or purple.
-- **Smaller fixes found going through every page.** Item labels kept two
-  of its three columns off screen behind one long contract title, and
-  showed the game's `<EM4>` and `~mission()` markup instead of the words.
-  The Armoury's Cheapest at column ran off the table; a magazine of 1000
-  had no separator, and a launcher showed 0 DPS rather than a dash. Search
-  boxes on Armoury, Controls and Mining cut their own hint mid-word, and
-  the names under neighbouring stick buttons on Controls ran together.
-  Servers said "today" for one left late last night and "you left · 2×
-  you left"; the wipe on What was read was a day early west of Greenwich;
-  Routes printed stock and demand with no thousands separators; contract
-  types read "Ato B" (now "A to B", after a one-time re-read of the game
-  files); the wallet check on Now gave its time in UTC; a stash with one
-  kind of item said "1 item types"; reputation cards said "at least 0
-  contracts"; and a shopping list's destination was cut to "Anywhere - no
-  particu".
-
-### 1.2.57
-
-- **Settings → AI assistants suggests what to ask.** Once it is on, a few
-  questions to start with sit under the lines that connect an assistant:
-  plan a trade run, what to fit, a debrief of your last session, where you
-  left something, where to buy something, and, if you allow changes, saving
-  a route as a flight plan. Each has a Copy button, and a question needing a
-  part of your data you keep from assistants is not shown. The parts of
-  your data listed above it also get the space they were missing between
-  name and description.
-
-- **No more rocks worked on evenings you did not mine.** The screen reader
-  could follow a yellow box the size of the fracture bar on screens it did
-  not recognise and record it as a rock let go - 31 of them over three
-  days of hauling and walking around on the install it was checked
-  against - and the session debrief counted them. A window is now a rock
-  only once the charge does something - fills some of the crack, enters
-  the window or goes over. Ones already recorded are skipped, not deleted.
-
-- **Deleting a checklist asks first, and a change that does not save says
-  so,** as shopping lists have since 1.2.45. Delete used to take a checklist
-  and all its tasks on one click. Ticking, pinning, adding and removing a
-  task now report a failure instead of looking as if they worked, and a new
-  checklist or task that does not save keeps what you typed.
-
-### 1.2.53
-
-- **AI assistants can use Quantum Wake, if you let them.** Turn it on in
-  Settings → AI assistants and Claude Code, Codex or another MCP client on
-  this PC can ask about your play: where you are, your ships, where your
-  items are, your plans, items and ships in the game's catalogue, missions,
-  where to buy something, and trade routes for your hold and budget. A
-  second switch, **Let it make plans and lists**, lets it add flight plans,
-  shopping lists and checklists; it never deletes or edits what you wrote.
-  Both are off until you turn them on. Settings shows the line to paste into
-  Claude Code or Codex, and lists the last things an assistant asked.
-  Other machines and web pages are refused. What a tool answers is sent by
-  the assistant to its own service, under that service's terms.
-
-- **AI assistants can ask about much more.** With Settings → AI assistants
-  on, Claude Code, Codex or another MCP client can now look at your spending
-  and ledger, earnings, a ship's fit in the Garage and the parts for a slot,
-  what you are carrying, the Armoury, your contracts, reputation and events,
-  Wikelo trades, the logbook, refinery orders and your deaths and med beds.
-  The people you have played with are not included unless you tick them.
-- **And do a little more, if you allow changes.** Besides making plans and
-  lists, it can now add a stop to a plan, pin a list or checklist to Now,
-  tick a line or a task off, track a flight plan or an event, and turn your
-  open hauling contracts into a flight plan. Asking it twice never undoes
-  the first time. It still never deletes anything or rewrites what you wrote.
-
-- **Choose what an assistant may read.** Under Settings → AI assistants,
-  your own data is now split into parts, each with its own box: sessions and
-  history, money, ships and gear, contracts and reputation, plans and lists,
-  and the people you have played with. Untick one and an assistant can no
-  longer see it anywhere - its tools go, and the bits of it that other
-  answers carried (visits on a place, what a stash holds, a contract taken)
-  are cut out of them too. The game's own catalogue stays open. The people
-  you have played with start unticked, because those are other players'
-  names, and turning assistants off unticks them again.
-
-- **Ready-made requests for your assistant.** Claude and other MCP clients
-  now offer three from Quantum Wake by name: **Plan a trade run for my
-  ship**, **What should I fit on this ship** and **Debrief my last session**.
-  Each walks the assistant through the right lookups and asks it to say what
-  it could not find rather than guess. They follow your settings: one that
-  needs a part of your data you keep from assistants is not offered, and
-  saving a plan or a list is only suggested when you allow changes.
-
-- **Claude Desktop can connect.** With AI assistants on, Settings now shows
-  the lines to paste into Claude Desktop's `claude_desktop_config.json`,
-  with this program's own path filled in. Claude Desktop then starts a small
-  relay to the Quantum Wake you have running - not a second copy - and asks
-  it the same things Claude Code can, under the same switches, in the same
-  list of what was asked. It never starts Quantum Wake for you: if the app
-  is not running, Claude is told to ask you to start it. If you move the
-  program, copy the lines again.
-
-- **The Fleet Manager no longer says "Missile inbound".** A ship's loadout on
-  the ASOP terminal lists missile racks across the middle of the screen,
-  where the real warning is drawn, and reading it set off the callout. The
-  missile warning, hostile territory and objective health are now only read
-  from the view out of the ship, and a rack or a missile count is never
-  taken for the warning.
-
-- **You choose, once, what the app does while you play.** The start question
-  that asked only about reading the screen now offers three choices, each off
-  unless you tick it: reading the game's screen, identifying the ship you
-  target, and listening for voice commands. "Leave them all off" is kept as
-  an answer and not asked again. Each can be changed later in Settings →
-  Voice & callouts.
-- **Identifying targets is its own choice.** A yes to reading the screen used
-  to identify targets too, although the question only mentioned the mining
-  scan panel. If you said yes before, the app asks about targets at the next
-  start and reads none until you answer. There is also a switch for it under
-  Read from the game on the Log page.
-- **Voice commands are offered at start** instead of waiting to be found in
-  Settings. If you already turned them on, you are not asked.
-
-- **Several checklists can be pinned to Now at once,** as shopping lists can
-  since 1.2.43. Pinning a second checklist used to unpin the first. Now and
-  the overlay show every pinned checklist on one card, each under its name
-  with a few of its open tasks, and a checklist with everything done shrinks
-  to its name and a tick. Tasks can still be ticked off right on the card.
-
-- **Shopping lists can be edited.** "Edit" on a list opens its title and
-  lines in the same one-line-per-thing box it was written in: rename it,
-  change an amount, add or remove a line. A line that keeps its name keeps
-  its tick.
-- **Tick a line in hand yourself.** The logs only prove a line when one of
-  the thing is seen in a stash or worn. Something bought and left in the
-  hold, a Garage part, or a line asking for several now gets a box to tick,
-  and the list, Now and the briefing all count it.
-- **A stash sighting no longer closes a line for many.** A stash records
-  that a thing was there, never how many, so "23 Hadanite" with one seen
-  used to show as in hand. Lines asking for more than one, or for SCU, now
-  say "seen in inventory, not counted" until you tick them.
-- **Fewer wrong matches against your stash.** A line used to count as found
-  when any stash item merely contained its name: "Oza" was found in
-  "MedPen (Hemozal)". Now only the same name matches, or the same name with
-  a bracketed note ("Hadanite (Raw)"), or a variant that adds words to a
-  name of two words or more ("ORC-mkV Arms Red").
-- **Each list says what the rest should cost.** An estimate at the cheapest
-  known counters, called "at least" when some lines have no price or amount,
-  with how many.
-- **Several pinned lists, finished off.** "+ list" on Market, Parts and
-  Mining asks which list when you have several, pinned ones first, and the
-  button then names the list. Shopping offers "Plan one trip for them" when
-  two or more lists are pinned, adding the same items together. Marking a
-  list done takes it off Now.
-- **Delete asks first, and a change that does not save says so.** Deleting
-  a list now asks for confirmation. Pin, done, delete, destination, edit and
-  tick report a failure instead of looking as if they worked, and a new list
-  that does not save keeps what you typed.
-
-- **Shopping lists keep the whole name you typed.** A line whose name ends in
-  digits lost them: "JS-400" was saved as 400 of "JS-", "FR-86" as 86 of
-  "FR-", and "Phoenix 2" as two "Phoeni". The amount now has to stand after a
-  space ("JS-400 2", "Arrow x2"), and names the catalogue knows, such as
-  "Ship Ammunition - Size 3", are never split. Lists already saved keep what
-  they were saved with: delete and re-enter a mangled line.
-- **A blueprint's quality floor no longer hides its material.** A goal made
-  from a blueprint line like "Hadanite 0.5 SCU (quality 500+)" became one item
-  named after the whole line, with no seller. It is now 0.5 SCU of Hadanite,
-  with "quality 500+" shown beside it.
-
-### 1.2.43
-
-- **Several shopping lists can be pinned to Now at once.** Pinning a second
-  list used to unpin the first; now each list's "Pin to Now" works on its own.
-  Now and the overlay show every pinned list on one card, grouped under each
-  list's name, with only what is still missing and a few lines per list,
-  so it stays readable mid-flight. A pinned list with everything in hand
-  shrinks to its name and a tick. "+ list" adds to the pinned list nearest the
-  top of Shopping and says which one.
-
-- **The ships Star Citizen 4.10.3 added are named in the recorded voice.**
-  Identifying an Anvil Liberator, Drake Marauder, RSI Galaxy, RSI Skylark, the
-  Constellation Mk IV and Mk V, the Sabre Raven EX, the Gatac Hyun or the
-  Aopoa San'tok.yāi used to switch to the robotic Windows voice for the whole
-  callout, because none of those names had been recorded yet. All thirteen are
-  in the pack now, the Constellations said as "Mark Four" and "Mark Five".
-
-### 1.2.41
-
-- **Live screen reading no longer takes a ship terminal for mining or a
-  target.** Standing at a Fleet Manager (ASOP) terminal, a bar on its screen
-  could be followed as the mining fracture gauge for as long as you stood
-  there, with mining callouts, and once a "Rock cracked" and a rock added to
-  the ones you worked that evening. A bar found on a terminal, a kiosk or a
-  mobiGlas app is now dropped without a word and without a record, and bars
-  are not looked for again until the view out of the ship is back.
-- **A target is only looked for on the flight view**, not on terminals, apps
-  or item tooltips, where their own text could be taken for a target panel.
-- Rocks already recorded this way are not removed.
-
-### 1.2.40
-
-- **Only if you use, or are waiting for, the Microsoft Store edition.** The
-  Store would not approve the permission that let a Store copy share one data
-  folder with the download in every case, so it is gone and the package can be
-  resubmitted. If you ran the downloaded app first, nothing changes: the Store
-  copy carries on in `%LOCALAPPDATA%\Quantumwake` with all your history, and
-  uninstalling leaves it there. If the Store copy is the only one you have
-  had, Windows keeps its folder inside the Store app, and **uninstalling the
-  Store edition deletes your history with it**.
-- **Settings → What was read shows the folder really in use**, at the path
-  File Explorer can open, and says so when uninstalling would delete it. A
-  saved controls export gives its real location the same way.
-- The download and the installer are unchanged.
-
-### 1.2.39
-
-- **Older Constellations and the Hammerhead keep their 3D model, size and
-  cargo hold after Star Citizen 4.10.3.** The patch deleted the original
-  Constellation Andromeda, Aquila and Phoenix Emerald and the Aegis Hammerhead,
-  keeping only their reworked versions, while every log written before it
-  names the originals. Sessions flown in those ships now use the reworked
-  hull's figures, picture and model instead of showing none.
-- **4.10.3's new ships are read straight from the game:** the Anvil
-  Liberator, RSI Galaxy, Gatac Hyun and Drake Marauder have their size, cargo
-  hold and 3D model, and the Hyun's mining laser and salvage heads appear on
-  the Mining and Salvage pages. Their Garage sheets follow once the community
-  dataset publishes 4.10.3.
-
-### 1.2.38
-
-- **The Stream Deck page opens properly again from a refresh or a link.**
-  Since 1.2.36, opening the dashboard straight onto the Stream Deck page left
-  it blank, with no categories and no key preview, until you went to another
-  page and came back.
-
-### 1.2.37
-
-**The Command deck starts with your work.** It opens on **Continue your work**: your tracked flight plan with its next stop, the shopping list still being filled, an open checklist, refinery orders waiting or still refining, and the event you are playing, each a card that takes you to it. Only what is actually under way gets a card. The workspaces underneath now carry the names the Operations menu uses (Shopping lists, Routes, Contracts and so on), with what each is for beneath. **Mining has moved from Reference to Operations**: its refinery orders, radar and fracture charge are work in progress rather than something you look up.
-
-**Saved setups are kept like kits.** Routes presets lived in the browser, so the overlay never saw one made in a browser and no backup carried them; Stream Deck choices were not kept at all and reset on every reload. Both are now kept by the app, in their own file and in your backup, the way kits and Garage builds always were. Your existing presets move across by themselves the first time the Routes page opens. The Stream Deck page comes back to the model, bindings and commands you last had, and can keep a choice under a name. Backups now use format 3: this version restores older backups, and an older version asks you to update before restoring a new one rather than dropping your setups.
-
-**A plan remembers the ship it was planned for.** Trade runs, circuits and split loads now keep the ship the Routes planner was sizing for and the hold it assumed, with where that figure came from; hauling runs keep the ship the log had you in. The flight plan and the Itinerary show it, and when the log says you are flying something else, the plan says so - loads sized for a Hercules do not go in a Cutlass.
-
-**A suit you design becomes a kit.** The Armoury's suit calculator has **Save as kit**: the pieces worn, the guns holstered and everything carried are kept as a kit on the Loadout page, repeats counted. **Prepare it** then opens that kit's Prepare panel, which says what you already own and where the rest is sold, and from there it becomes a shopping list. Before, a kit could only be saved from what the log last saw you wearing.
-
-**Every planner writes a run sheet you can edit.** A trade circuit and a shopping-list run used to land in the flight plan as notes, so their amounts and prices could not be changed once flown and the profit could not be worked out again. They now write the same priced buy and sell lines a single trade run always did: the circuit's outbound buy and sale, the return load bought where the outbound one is sold, and its sale; the shopping run's one buy per item at the counter chosen for it, with the amount and that counter's price.
-
-**Hauling runs, shared with a group.** Under the hauling run on Jobs there is now **Share the run**: keep a list of the wingmates you haul with and the ship each one brings, tick who is flying, say where each one is, and your open contracts are shared out so the whole run is done soonest, with the longest single ship’s run made as short as it can be. Each ship gets its stops in flying order, the distance of each hop and what is aboard after each stop. Pickups always come before drops, no ship is ever given more than its hold, and a contract stays on one ship unless you tick *split* for a run of party-shared contracts. Your share can be made your flight plan; a wingmate’s copies as lines for party chat. With only you ticked, it orders your own run by distance. Distances are straight lines between planets and moons from the community star map, not the route flown; two stops on one body count as none, and a place with no position on file makes the figure a floor. **Put in order** on the Itinerary page now also takes the nearest stop next when it knows the distance.
-
-**The locked ship as a real 3D model.** The MFD Target page now shows the hull you have locked as the game’s own 3D model, the same one the 3D view draws, turning slowly, with a red glow while it is hostile. The flat picture shows first and stays if your install has no model for that hull. It is kept light because the game is running beside it: no effects or shadows, 24 frames a second, and it is released the moment the lock or the page goes. If you set the Garage to silhouettes, for every ship or for that one, the Target page keeps the silhouette too.
-
-**Callouts no longer hide the Target page.** On Target, Callouts and Charge, a spoken line now appears in a slim strip where the page title was, so the locked ship, its hull and its range stay in sight through a busy fight. Other pages still get the large card. A recorded fight with a line every four or five seconds showed why: the large card stayed up from the lock to the kill, and the Target page underneath was never seen. Also fixed: one lock now reads "1 lock this session", not "1 locks".
-
-**English only.** The French translation is gone. Few people read the app in French, and keeping it complete meant translating every new sentence before a change could ship. If you had French chosen, the app opens in English after this update and there is nothing to change; the language picker in Settings → General is gone with it. Names from the game were always English and are unchanged.
-
-**What the voice says is on the MFD too.** Every line the voice says (a callout, a mission toast, a copilot reply) now comes up over the page on the frame that follows the action, in large type, for six seconds. Then the page underneath is back exactly as it was. Lines that come close together stack, newest on top. Any button clears the card early, and the press still does what it always did on that page.
-
-**Target goes back when the lock does.** The Target page used to stay up for most of a minute after a fight: half a minute for "a hostile was locked lately", then twenty seconds more, and a single button press during the fight cancelled the trip back altogether. Now Target goes back six seconds after the lock is gone. It returns to the page the fight took the frame from, or to the frame’s own default page when there is none. A Target page you opened yourself on either frame does the same once the lock it was showing has gone. Opened onto nothing, it is left alone, because then you are looking rather than fighting.
-
-**Built on the November .NET security release.** Quantum Wake carries its own copy of .NET, so Windows Update and the .NET on your PC never patch it; only a new build does. This one carries .NET 10.0.15, released on 10 November 2026 with fixes for sixteen security issues. Nothing else changes.
-
-**The guide catches up with live reading.** This README said the app never captures your screen, which stopped being true when live reading arrived in 1.1. It now has its own section saying what live reading looks at, what it keeps and where the switch is, and the documentation index lists everything that has been built since it was last written.
-
-**"Next mode", ready for 4.10.3.** The 4.10.3 PTU moves M off mining mode and salvage mode and onto a new control that cycles through the operator modes. A new voice command, "next mode" (or "cycle industrial mode"), presses it. On today's 4.10.2 the game has no such control yet, so the command says so instead of pressing anything, and "mining mode" and "salvage mode" keep working on M; once 4.10.3 is out, those two will offer a spare key like any command with no key of its own.
-
-### 1.2.24
-
-**What the live reader keeps missing.** The Log page has a new line under the live reading switch, What the reader saw this week: how many frames were read and what each turned out to be - target panel, contracts, fracture bar - and, for the ones no reader could place, what they looked like: a black or loading screen, chat, the flight HUD, an inventory. Still nothing from the screen is kept; the frame log notes one of a few words of the app's own.
-
-**Read unplaced screenshots again.** A new button on the Log page puts every screenshot no reader placed through the readers there are now - screenshots taken before the Freight Manager and refinery readers existed are among them. A screenshot with no text at all, which is what a black picture saved before the scene drew reads like, now says so.
-
-**The rocks you worked, in each session's debrief.** With live reading on, each mining charge window the app follows is now kept: how long you were on the laser, how long the charge sat in the window, how often it went over, and whether the rock cracked or was let go - with the scan of the rock beside it when one was read. Each session's debrief on the Sessions page lists them under Rocks worked. What each rock refined to is not shown: a refinery order never says which rocks went into it.
-
-**Kiosk prices you saw, beside UEX's.** Each commodity's page has a new table, Seen at the kiosk: every price read off a commodity kiosk on your screen, with the place, what UEX lists at that counter (or, when the place's name matches no UEX counter, which counters quote the same figure), both dates, and whether they agree. A price more than twice or under half what UEX lists is struck through and called a probable misread rather than offered as a price.
-
-**Commodity kiosks are read properly.** Building that comparison showed the kiosk reader had been getting kiosks wrong: a kiosk photographed in September was filed as the sell side when it was the buy side, Methane at 3,312 was read as 3.312, two prices lost their first digits, two rows were dropped, and every ammunition size was named plain "Ship Ammunition". All fixed, and a figure missing its first digits is now left unread instead of read short. Kiosk readings taken before this version are left out of the new table and counted; Read again on the Log page brings them in.
-
-**A debrief of each fight, if you want one.** With live reading on, a new switch under it, Keep a record of fights, writes down each ship you lock once the lock ends: the hull when the target panel named it, the likely hull and its odds when it did not, whether it was hostile, how close and how fast it came, how damaged its hologram looked and whether it stopped dead; and the missile warnings and objective-health calls made around it. Each session's debrief on the Sessions page then lists its fights, with what Game.log wrote in the same minutes (kills, deaths, pay, completed contracts) beside them. A player's name and anything that is not one of the game's factions is never written, nor any picture, and the switch is off until you turn it on: the privacy page had promised the targeted ship was never written down, and now says what changes when you turn the record on.
-
-**The previous look is back, with the new top bar kept.** The pages return to the blue-grey instrument panels, cyan highlights and page titles from before 1.2.18. The navigation keeps its 1.2.18 form: the Quantum Wake nameplate above a single row of menus with their symbols and a cyan mark under the page you are on, wrapping onto more lines in a narrow window with its menus kept on screen. The screenshots in this README are retaken to show it.
-
-### 1.2.18
-
-**A spacecraft console for Quantum Wake.** The dashboard has a charcoal and warm-white palette, restrained orange controls, a clearer navigation index, and a course-chart motif built around the wake mark. Flatter instrument panels and larger page titles give the flight record and reference views their own character, and the navigation symbols and the ships flying along page headers stay. On a narrow window the navigation wraps onto more lines and its menus stay on screen. The in-game overlay and the Cockpit HUD keep their own look. The screenshots in this README show the new console.
-
-### 1.2.15
-
-Two new ways to press the game's keys, both built from your own keybindings: voice commands, and Star Citizen profiles for Stream Deck. The overlay gets a much smaller compact view and a quieter look over the game, and the Cockpit HUD's Target page draws the ship the way the Garage does.
-
-#### Voice commands
-
-**Voice commands: say it instead of finding the key.** For the things you do once a session and would rather not give a button to. Settings → Voice & callouts has a new Voice commands switch, off until you turn it on. Say "Quantum Wake copilot on", or hold a push-to-talk button or key you pick, and the app listens for a short list of commands:
-
-- Gun, mining, salvage, scan, quantum, combat and nav mode.
-- Ping and scan target.
-- Open and close all doors.
-- Power to shields.
-- Request landing or departure.
-- The three mining modules, switch laser, toggle beam, and laser power.
-- Self destruct and jettison cargo, which both wait for you to say "confirm". With push-to-talk, "confirm" has to be said with the button held too, so a "confirm" from someone else on comms cancels instead.
-
-Each command presses the key the game has for that action, either yours from your keybindings or the game's default, held for as long as the game's own rules ask, and only while Star Citizen is the window in front. The list shows which key each command will press. It says plainly when an action is only on your stick or has no key, because voice can press keyboard keys and mouse buttons but not stick buttons. Every answer the copilot gives, such as "Copilot on", "Mining mode", "Confirm self destruct?" or "Game not in front", is said in the same recorded voice as the callouts, and each command has a Hear it button. Listening is done on your PC by the speech recogniser Windows already carries, told only these phrases. Nothing is recorded or sent. Windows only. It has not been tried in the game itself yet, so try one command first to check the game takes the key.
-
-**It understands the way you actually say things.** Each command listens for patterns rather than one exact sentence, so all of these work: "full power to shields", "max shields", "shields to the right", "full shield back", "boost the rear shields", "gear down", "switch to mining", "request takeoff". Any command can start with "copilot" and end with "please". It also covers:
-- The six shield faces: front, rear, left, right, top and bottom. Left also answers to port and right to starboard.
-- Balance shields, more and less shields, minimum shields, and shields on, off and toggle.
-- Weapons and engines power, and balance power.
-- Gear up, gear down and toggle landing gear.
-
-Settings → Voice & callouts → Voice commands shows a few example wordings for each command. Recognition was checked with the Windows voice speaking into a file: the long wordings come back at 99% confidence. "Nav" is a word the Windows recogniser cannot hear at all, so say "navigation mode".
-
-**Free keys for commands that have none.** Voice can only press keyboard keys, and on many installs several of these actions are on a stick or on nothing. The Voice commands list shows them and offers a free key for each, such as Right Ctrl + Numpad 1 or Right Ctrl + F1, then the rest of the numpad, the Insert-to-Page-Down block and Right Shift + F1-F12 once those are used. These are chords the game leaves unused, and the app skips any key already used by your profile or by any of the game's defaults. One click writes them the same way the Controls page writes bindings: into your profile, after a backup, when the game is closed, or as an import file while it runs. Your stick bindings stay as they are.
-
-**Safer around self destruct and shields.**
-- "Abort self destruct" presses the self destruct key again, which starts a countdown when none is running. So it presses at once only within five minutes of a self destruct the copilot itself confirmed. Otherwise it asks "Confirm abort self destruct?" first.
-- "Shields off" waits for "confirm", because "on" and "off" sound alike.
-- A chord the game writes modifier last, such as "F7 + LAlt" for less power to shields, is pressed modifier first. Pressed in the written order, F7 alone would raise the shields instead of lowering them.
-
-#### Stream Deck
-
-**Star Citizen profiles for Stream Deck.** Settings has a Stream Deck tab, beside Controls, for choosing commands and generating a 15-key or XL profile from the selected game installation’s keyboard and mouse bindings, in folders by category. Seven ready-made categories (Flight, Combat, Power, Mining, Salvage, Ground Vehicle, and Ship & Utilities, 88 commands) are selected by default, with an optional Extended set, and any other game command can be added. Open in Stream Deck hands the profile to the Stream Deck app’s import prompt, installing the companion plugin the first time. The page explains the actions it cannot send, such as ones bound only to a stick. Buttons work like the keys they stand for: a command the game only fires after a hold, such as self destruct after half a second, still needs that hold on the Stream Deck, and the page says how long next to each one, and which ones do one thing on a tap and another when held. Rebuild the profile after changing your bindings in game. Windows only, Stream Deck 7.1 or later. It has been checked against Stream Deck's profile format, not yet pressed on a deck in the game, so start with Landing Gear to check your setup.
-
-**Buttons you can read at a glance.** Commands have function icons, bright labels on dark key faces, and spaced keyboard hints. Long names wrap between words, and the game's untranslated command names (like character_customizer_yaw_left) break at their underscores. Categories have their own colours and symbols; folder keys show only their own name under the folder mark, and Back and More have arrows of their own. The builder shows the plugin's own button artwork, with the full label and binding when a key is selected. XL previews keep the keys readable on narrow screens by scrolling.
-
-#### Overlay
-
-**A smaller overlay.** The overlay's compact view (the ▾ button or Ctrl+Alt+C) is now a thin strip instead of a 300-pixel card. It shows where you are, or where your jump is going, and your ship. Under that is the next thing to do, such as your plan's next stop or a contract, but only when there is one. A third line appears only while something needs your attention: a target lock (red when hostile), a fracture under way, or an event you track. When none of those is happening it shows your cash, if the app has read it. A line with nothing to say is left out, and the window shrinks or grows to fit, so the strip is usually two lines tall and at most 380 pixels wide. Click it to get the full overlay back. The full overlay is shorter too:
-- The "GAME LOG" tag on every field is gone.
-- Ship, pilot and deaths are left out when there is nothing to show, rather than drawn as dashes.
-- The big focus banner is one line, and is hidden when it would only repeat where you are.
-- "What to do next" keeps its place, plan and next stops, without the planning controls, services, insurance or stash.
-- The feed shows the last five events instead of twelve.
-
-Fullscreen (Ctrl+Alt+F) and the dashboard still show everything.
-
-**A quieter overlay over the game.** The overlay drops the dashboard’s decoration: no scanlines, flat cards with soft borders, and white rather than glowing place names. The focus line is marked amber only when something needs your attention. Pinned, it lets a little more of the game show through, the frame around it while you move it is slate rather than bright cyan, and a new overlay opens slightly smaller. Fullscreen is unchanged.
-
-#### Cockpit HUD
-
-**The MFD's Target page shows the ship as the Garage pictures it.** For a target the app could not name, and for hulls the game has no silhouette for (the Paladin and the Perseus among them), the page showed a picture cut from your screen that reloaded every second, even when nothing had changed. It now shows the same picture as the Garage, tried in the Garage's order: the paint you picked for that hull in the Garage, otherwise the game's own picture of it in its first paint, then its silhouette. If you set the Garage to tinted silhouettes, or chose the silhouette for that hull, the silhouette comes first here too. A hostile target is ringed or tinted red. A target nothing can name yet gets a plain ship mark. The picture changes only when the lock does. The hull's damage is still read from the screen, and still shown as sound, damaged or critical under the picture.
-
-**UP and DOWN scroll the MFD's menus.** On a frame too short for Home's five tiles, the fifth sat half off the bottom while UP and DOWN stayed dimmed, because they only ever scrolled a page's readings. They now scroll a menu that doesn't fit, and stay dimmed on one that does.
-
-#### Controls
-
-**More actions show how they fire.** The Controls page now reads every way the game spells an action's activation mode, and the keyboard defaults some actions keep in a separate entry. 22 actions that showed no mode now show one, and five that looked unbound now show their key.
-
-### 1.1.25
-
-**No more Print Screen with live reading on.** With "Read the game's screen live" switched on, the screens you used to screenshot for the app are now picked up as you look at them: the Fleet Manager, the map, a ship's loadout, a commodity kiosk, a refinery, and the Contracts and Rep apps. Each screen becomes one reading in the Log while it stays up, updated when a later look reads more of it or the screen really changes, such as a kiosk after you buy. A screen has to be up for a couple of seconds before it counts, so a tab flicked past is not kept. Item tooltips are not kept this way, so browsing an inventory does not fill the Log. Contracts cards read this way feed the hauling plan just as screenshots of them did, each tied to the haul it was opened for. Screenshots you take are still read as before. Readings taken live are marked "read live from the screen" in the Log, with no "Read again" button, because there is no file to read again.
-
-**Your balance, live, from any mobiGlas screen.** With live reading on, the cash shown in the mobiGlas bar is now kept even on a screen the app has no reader for, such as the home screen, where most pilots glance at their balance. Before, it was kept only on the screens listed above. The figure has to read the same on two looks in a row before the Ledger uses it, so a digit misread once is not taken as your cash.
-
-**The hangar's freight terminal is read.** The Freight Manager, where contract cargo moves between the warehouse and the freight elevator, is now one of the screens the app understands, from a screenshot or live. On its main screen it reads the elevator's and warehouse's capacity and which contracts the cargo there belongs to. On the confirmation when you hand cargo over, it reads each contract with its time remaining, every crate size, and what is in them. It does not read how many crates of each size: that figure is printed too small to read reliably, and a wrong count would look right, so it is left out and the Log says so. Screenshots of the terminal you already took are read too. Pickups have not been seen yet, so a screenshot of the terminal while loading would help.
-
-**Screens seen at an angle read better.** A terminal photographed from the side, or a mobiGlas held tilted, is read by Windows as if it had been turned straight, and the app was taking a second, closer look at the wrong spot on such screens. It now looks where the text really is. Measured on 155 real screenshots, this read the commodity on five more crate tiles at the freight terminal and a balance that had been missed, and changed nothing else.
-
-**The Golem's mining head can be swapped.** The Pitman was treated as bespoke to the Golem, so Garage and Mining offered no other laser for it. It is not: a pilot fitted a Helix I in game, and the game's own data marks the port as taking any size 1 head. Garage now offers every size 1 mining laser on the Golem, and Mining's fit calculator lets you pick one and compares it with the Pitman. The Pitman itself is still offered only on the Golem, because nobody has yet been seen fitting it to another ship.
-
-### 1.1.19
-
-**The Target card comes forward in the overlay.** For pilots without the MFD frames: when you lock a ship, the overlay turns to Now with the Target card first - the ship or its likely hull, its odds, and the callouts - and goes back to where you were 20 seconds after the lock is gone, so a lock lost for a second in a turn does not bounce it. If you moved to another page yourself in the meantime, it stays where you put it. On unless switched off under Settings → Overlay → In a fight; it needs reading the game's screen on and the Target card ticked.
-
-**Mining callouts only at a rock.** The fracture HUD's window bar is a short yellow bar, and a box of that size turns up elsewhere - combat markers, the Fleet terminal - so mining callouts were heard in fights and at a terminal with no rock in sight. A bar is now followed only once it has held still in one place for three frames and was first seen mostly yellow, as a fresh window is; never while a hostile has been locked in the last half minute (a rock already being cracked carries on); and never on a mobiGlas app, a terminal or a kiosk. On the 17-minute mining recording every callout is still made, a second or so later on four of them; on the combat recording there are none.
-
-**"System online" once a flight.** It was said again whenever the flight HUD had not been read for two minutes, which a spell in mobiGlas or a busy fight does without the pilot leaving the seat. It now waits for fifteen.
-
-**The MFD follows the action.** One frame now turns to the Target page when you lock a ship, a hostile is near or a missile is inbound, and to the fracture Charge page while the mining laser charges a rock - a fight at the rock goes to Target first, then back to Charge. It goes back to the page you were on 20 seconds after it ends, so a lock lost for a second in a turn does not flip the page. Press any button and the frame is yours again: it does not switch while you are pressing, and does not take you back from a page you chose. It is the right MFD unless you pick the left or Off under MFD setup → Screen → Follow the action, and it needs reading the game's screen on.
-
-**Reading the screen gives way to the game.** While the screen is being read, Quantum Wake now runs below normal priority, so the game is first to every core when both want one, and the text reader uses at most two threads instead of half the cores. A pilot felt the game lag with reading on. Reads take a little longer; the MFD frames, being part of the same app, give way too.
-
-**The voice is switched on in Settings.** Settings → Voice & callouts (it was Callouts) now starts with the two switches the voice needs - Read the game's screen live, and Speak callouts - with a button to hear it, above the list of every sound. They are the same switches as Log → Read from the game, whose card starts folded and was easy to miss. Speak callouts is shown greyed while reading is off rather than hidden, so it can be found before it can be used, and the MFD's combat and charge pages now point to Settings when reading is off.
-
-**Pings read against where you are.** A radar ping is a count times one rock's signature, and some rocks share a signature: I-type asteroids, ground-vehicle deposits and older deposit rocks all read 4,000, so 12,000 alone could be three of any of them. Your install's own deposit tables say which rocks spawn at each of 45 places, so a ping is now read against the rocks of the place you are at: an asteroid field drops ground deposits, a moon drops the asteroid classes, and a ship rock that does not spawn there is left out. The place comes from the game log - the moon or planet you are at, or where you are jumping to - or you can pick it yourself under Mining → Radar, including "Every rock, anywhere". In the tables, a ping has more than one possible reading 16% of the time against every rock and 10% against the place; in asteroid fields it falls to 0-3%, and on moons it barely moves, because hand-mining and ground-vehicle deposits are both on every surface. A ping that none of the place's rocks can explain is read against every rock instead, and says so, since the more likely mistake is the place. The log does not name Lagrange points or belts in a way that matches the tables, so for those, pick the place yourself. This has been checked against recorded frames, not yet in a game where the log has a location to give.
-
-**Wanted rocks.** Tick the rocks you are after in the new Wanted column on Mining → Radar and Bella says "wanted" after them - "Three Riccite, wanted" - with a wanted reading put first when a figure has two. "Only say wanted rocks" keeps her quiet about everything else while you sweep a field; the rest are still listed.
-
-**The sweep, kept.** Every ping you hold a contact on is now kept for the session, so you can sweep a field and then go back to the best rock: the Fracture card on the Now page lists them with the time, the figure, what it reads as (wanted rocks starred) and the place it was read against, and the MFD's Charge page shows the last three below the newest. Holding the same contact is one entry, not one a second.
-
-**Every sound has its own switch.** A new Callouts group in Settings lists every sentence the voice can say - eighteen of them, under Ship, Combat, Missions and Mining - each with its own switch and a Hear it button. Switching one off only stops it being said; it is still listed on the page. The Log page's Combat and Mining switches still quiet a whole activity at once, and gain a third, Missions. Everything is on unless you turn it off, and an answer saved by an older version keeps every sound on.
-
-**"Missile inbound".** The game writes INBOUND MISSILE in red in front of you when a missile is tracking you, and it is in none of the game's logs. With live reading on, the app now looks for it every second in a fight, even between whole-screen reads, and Bella says "Missile inbound" once per missile. The warning is drawn on the canopy and moves with your head, so the app reads the whole band it moves in. On the 2026-11-05 Tactical Strike Group recording it was up twice, about two seconds each time: the app caught it on all four frames it showed and on none of the other 133, at about 77 ms a look. It speaks up to a second after the warning appears, so it backs up the game's own warning tone rather than beating it. The number beside the warning is not read, because it is not clear what it counts.
-
-**"Quantum Wake system online".** When your ship's flight HUD comes up - the fuel gauges, SCM or NAV, GUN, ESP - Bella says "Quantum Wake system online". It comes from the screen, because in 4.10 the log no longer says when you take a seat: there is no seat line in a whole evening's log. It needs two of those HUD words at once. Two were on 125 of the recording's 137 cockpit frames and on 5 of the 154 screenshots in this install, all five taken in a cockpit. It is said again only after the HUD has been gone for two minutes, so looking round the cabin does not repeat it.
-
-**Mission callouts from the log.** The game's own mission notices are now said aloud: "New objective", "Objective complete", "Objective failed", "Contract complete" and "Contract failed". They come straight from the game log, which records them reliably, so they need no screen reading, though the voice still sits under Read from the game. The objective's name is not said, because it is on your HUD at the same moment. When the app starts, it reads the whole log but says nothing that is more than thirty seconds old. The log still has no kill counts in 4.10, so nothing counts ships for you.
-
-**Escort and objective health.** The mission panel's health bars - an escort's hull integrity, a power relay's health, the ship you are defending - are read whenever the whole screen is, and Bella says "Escort hull below 50 percent" or "Objective health below 25 percent" as one falls through half and a quarter, once each. A figure is not taken without its % sign, because the engine once read 24% as 248, and a single odd read on a full bar is not taken either. On the recording it called the defended ship below 25% from its first frames, and caught a power relay that went 100, 83, 66, 50, 16 in six seconds.
-
-**"Entering hostile territory".** The game's HOSTILE TERRITORY banner is said once on the way in, and again only after you have been out of it for a minute and a half.
-
-**"Target critical", from the target's hologram.** The game draws the ship you have locked white while it is whole, turns the damaged parts orange and then red, and a disabled ship is red from nose to tail. With live reading on, the app now reads those colours every second beside the target panel, and Bella says "Target critical" once a target you saw moving is mostly red. The Target card and the MFD's Target page show how the hull looks: sound, damaged or critical. It is an estimate from colours, not the game's hit points, so it is shown as one of three words rather than a percentage. A single frame can swing (a hologram turning, laser fire crossing it), so it goes by the middle of the last three reads, and only the red end is said aloud: an orange-lit cockpit can make an undamaged ship look half orange, and nothing but red hull pushes it past 80%. On 480 frames of the 2026-11-05 Tactical Strike Group recording it called seven targets critical, six of them plainly red; the seventh had red tracer fire across an orange ship. A wreck you lock while it is already stopped is never called critical.
-
-**Combat and mining callouts can be switched separately.** Under the voice switch on the Log page, Combat and Mining each have their own box, so a fight that starts at a rock is not talked over by charge-window calls, and the other way round. Both start on, and an answer you saved before this version keeps both on.
-
-**Better odds for an unknown ship from the NPCs the log names.** The game log names the NPC ships around you by class, in lines like a wreck's debris or a hit-effect budget: `CRUS_Starfighter_Ion_PU_AI_CRIM`. Those are what the mission actually spawned, and no game file says that: only 48 of the 184 spawn-wave records are named by any mission script, and none of the bounty or strike-group waves are. A hull named that way in the last twenty minutes now counts twice as much as one that only streamed in nearby, and the odds say "NPC in the log". On the 2026-11-05 recording it changed little, an RSI Scorpius at 75% beside a Crusader Ares at 25% instead of 20%, because the streamed-in list already held the same ships. It should help most where many player ships are about.
-
-**Know the rock from the ping.** After a radar ping, point at a contact and the app reads the signature figure the game shows above your compass and says what it is - "Three Riccite", "Four Iron" - from the same table as Mining → Radar, worked out from your own install. A figure that two kinds of rock share is said both ways ("Three I-type asteroid or Three Ground-vehicle deposit"), and one that is no whole number of any single rock is shown but not said. It waits for two reads that agree, so sweeping across contacts stays quiet and holding on one names it; the Fracture card and the MFD's Charge page show the last ping between rocks. Checked against a public video where the pilot's own caption gives the answer: 10,155 read as three Riccite.
-
-**Mining callouts while you crack a rock.** With live reading on, the fracture HUD's charge is read every second against the laser's optimal window, and Bella says "In the window" when the charge gets there, "Out of the window" if it drops out, and "Rock cracked" when it breaks. A new Fracture card on the Now page - in the overlay's Mining layout too - shows how far under the window the charge is, the crack's progress as a bar that fills like the game's, and the rocks cracked so far; the MFD has the same as a Charge page under Resources. It reads the HUD's colours rather than its words, so it costs almost nothing. Measured on a 14-minute MOLE stream it called all eight cracks. "Overcharge, back off" is there too, but no overcharge happened in that recording, so it is untested until one does.
-
-**Rock scans read far more often.** The mining scan panel is now found even when the rock's own label runs into its title, or the title is lost in the glow, and is read with the sharper of the two text engines when it is on your PC. Measured on 200 frames of a 2560×1440 MOLE stream: scans read on 128 frames where 3 were before, with every rock read at least once - live, and from screenshots alike.
-
-**A real voice for the callouts.** The combat callouts are now spoken by Bella, a natural-sounding neural voice, instead of the robotic voices Windows comes with. Every phrase and the names of 226 ships were recorded once and travel inside the app (2.7 MB), so a callout plays the moment it is made, with nothing downloaded and nothing sent anywhere. A ship added to the game after this version is still named, in the Windows voice, until the next one records it.
-
-**Combat callouts from the target panel (prototype).** With live reading on, the app now reads the target panel under your mission box while you have a ship targeted - every second in a fight - and can say what it sees out loud: "Target identified: Vanduul Blade" when the game names it, "Hostile Anvil Paladin" when it is marked hostile, and "Target disabled" when a target you saw moving stops dead. A target the game still calls UNKNOWN gets rough odds for what it is, from three clues: its cross-section signature, which belongs to the hull; the ships the game log says streamed in around you in the last twenty minutes; and its faction, when the panel shows one. On the recording, a Vanduul fighter the game never named came out "Vanduul Glaive 80%, Mustang Gamma 10%, Mustang Omega 10%". The page lists the odds and calls them rough, because they are weights rather than counted chances; the voice says "Unknown contact, likely Vanduul Glaive" only when one hull has 60% or more, or names two when they make 80% between them, and "Hostile contact, likely…" when it is hostile as well - a guess is always said as one. Only a name that matches a real hull is ever spoken, so a misread one is never read out, and the same sentence is not repeated within twenty seconds while you cycle through a swarm. A ship that has sat still the whole time, like a capital ship you are defending, is never called disabled. The voice is its own switch on the Log page, off until you turn it on, with a Hear it button to try it, and uses the speech voice Windows already has; if a callout cannot be played - no voice installed, no audio device - the Log page says why. Nothing is sent anywhere and nothing about a fight is stored. It was built and measured against a 2 h 24 min recording of a Tactical Strike Group run rather than a live game, so the first fights with it on are its real test: hostile is read from the colour of the target's label and from factions seen shooting (Vanduul, Outlaws, Shattered Blade), and a label off to the side of the screen can go unread.
-
-**Show it without a fight.** Started with `--Replay=<folder>` (or `QUANTUMWAKE_REPLAY` set to the folder), the app reads a folder of recorded frames, one a second, in place of the game window - pull them from an OBS recording with ffmpeg at one frame a second - and everything after that is what a real fight runs: the Target card, the MFD pages and the voice. Live reading still has to be switched on; nothing about the replay is stored.
-
-**The MFD draws the ship you have targeted.** The Target page leads with a picture of the lock: the game's own silhouette of the hull - from its vehicle icons, which cover about four hulls in five - glowing red while it is hostile and dimmed while it is only the likeliest guess, or, for a hull with no icon (the Paladin, the Perseus and the Scythe among them) and for a target nothing can name yet, the game's own target hologram cut live from your screen, damage colours and all.
-
-**A Target card, and Combat on the MFD.** While live reading sees a lock, a Target card heads the Now page: the ship's name, or the hulls its signature fits; hostile or not, its faction, speed, range and cross-section; and the last few callouts. It turns red in a fight, and the overlay's Combat layout carries it. The MFD gains a fifth menu, Combat, with a Target page and a Callouts page, both refreshed every second and a half while they are on screen. Combat takes Home's fifth button, which used to jump straight to Navigation; Navigation is now the first page under Flight.
-
-**Read the game's screen live, if you want to (prototype).** Quantum Wake can now read Star Citizen's screen while you play, starting with the mining scan panel: select a rock and its scan lands on the Mining page and in the Log without taking a screenshot, one reading per rock. It is off until you say yes: the app asks once when it starts, and the switch is on the Log page under Read from the game. It only reads while Star Citizen is the window in front, copies the same pixels a screenshot would, reads them on your PC and throws each frame away; it never touches the game's process, memory or input. It needs borderless or windowed mode, not exclusive fullscreen, and the Windows app rather than the server on its own. CIG's terms neither allow nor forbid reading the screen in so many words - the question says so - and the privacy policy now covers it. While it reads, it keeps a small log of when each frame was taken and how long it took to read - no screen text - in the app's data folder, so a play session can be measured afterwards.
-
-**Ship parts say what they do, in game.** With item labels installed, the description of a shield, power plant, cooler, quantum drive, ship gun or missile now lists the figures the game leaves out: shield HP, regeneration and its delays; power and cooling output; quantum speed, spool and cooldown; a gun's damage per shot, fire rate, damage a second, projectile speed and range; a missile's damage, speed, lock time and lock range. They are read from your own install and sit with the game's own Size and Grade lines, worded the same way - 477 descriptions on the current patch. Where the game files leave a figure open it is left out rather than guessed: guns whose fire rate depends on how they cycle show no rate, and charged and distortion guns show no per-shot damage. Turn it off under Settings, Item labels, then install the labels again and restart the game.
-
-**Missions no longer runs into its neighbour.** A contract with a long internal name used to print it on one line straight across the Offered by column; it now wraps inside its own cell.
-
-**The links in the Shopping lists header are readable.** Market, Parts and Mining showed in the browser's default dark blue on the Operations command deck; they now match every other link in the app.
-
-### 1.0.2
-
-**A privacy policy.** Settings → About now links to a page that says what the app reads on your computer, what it keeps and where, and every occasion it reaches the internet, with who it contacts, what is sent and the switch that controls it. It also says plainly that UEX credentials, if you use price reporting, are kept as plain text in your user profile. The About text no longer claims that nothing is written to the game folder: installing the item labels does write there, and it now says so.
-
-**An installer, if you want one.** Each release now also carries `QuantumWake-<version>-win-x64.msi`: the same app, installed into your own profile without asking for an administrator, with a Start menu entry and an entry in Apps and features to remove it. A later version installs over an earlier one, and an older one refuses to install over a newer. Uninstalling leaves your history in `%LOCALAPPDATA%\Quantumwake`, so a reinstall picks up where you were. It also installs silently (`msiexec /i … /quiet`), which is what the Microsoft Store needs. The plain `QuantumWake.exe` is still there and still the whole app on its own.
-
-**A Microsoft Store edition, on its way.** Quantum Wake is being packaged for the Microsoft Store. A copy installed from the Store keeps its history in the same folder as the download, so moving to it loses nothing, and when a new version is out its notice sends you to the Store, which installs it, rather than replacing the app itself.
-
+GravesCoPilot original code is Apache-2.0. The vendored CIG `.proto` files
+remain under the Star Citizen Developer Terms and Licence. See `NOTICE`.

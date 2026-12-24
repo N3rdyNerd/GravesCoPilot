@@ -1,0 +1,25 @@
+import { DEFAULT_LAYOUTS, cloneLayouts } from './layouts'
+import { DEFAULT_THRESHOLDS, type AppConfig } from './types'
+
+export function defaultConfig(): AppConfig {
+  return {
+    host: '127.0.0.1',
+    port: 2942,
+    passphrase: '',
+    simulator: true,
+    overlayHotkey: 'Control+Shift+H',
+    pttHotkey: 'Control+Shift+Space',
+    overlayLocked: true,
+    overlayVisible: false,
+    pinLayout: false,
+    pinnedContext: 'pilot',
+    layouts: cloneLayouts(DEFAULT_LAYOUTS),
+    keyphrase: 'Computer',
+    triggerMode: 'both',
+    verbosity: 'full',
+    ttsVoice: '',
+    audioSinkId: '',
+    calloutsEnabled: true,
+    thresholds: { ...DEFAULT_THRESHOLDS }
+  }
+}

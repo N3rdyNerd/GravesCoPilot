@@ -1,0 +1,33 @@
+appId: com.gravescollective.copilot
+productName: GravesCoPilot
+copyright: Copyright © 2026 Graves Collective
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**/*
+  - proto/**/*
+  - src/speech/**/*
+  - package.json
+extraResources:
+  - from: proto
+    to: proto
+  - from: src/speech
+    to: speech
+  - from: LICENSE-CIG.txt
+    to: LICENSE-CIG.txt
+asarUnpack:
+  - proto/**/*
+  - src/speech/**/*
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: GravesCoPilot-Setup.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: GravesCoPilot-Setup.exe
+  shortcutName: GravesCoPilot
+publish: null
