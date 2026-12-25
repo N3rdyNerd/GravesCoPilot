@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import GridLayout, { WidthProvider, type Layout } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
-import { MODULE_CATALOG, layoutFor } from '../../shared/layouts'
+import { MODULE_CATALOG, ensureTrackerModules, layoutFor } from '../../shared/layouts'
 import { THEMES } from '../../shared/themes'
 import type { AppConfig, ConnectionStatus, CopilotState, SeatContext, ThemeId, TriggerableAction, VoicePhase } from '../../shared/types'
 import type { SimulatorControls } from '../../shared/simulator/engine'
@@ -23,6 +23,10 @@ import {
 import { ItineraryModule } from './modules/ItineraryModule'
 import { VoiceOrb } from './components/VoiceOrb'
 import { SoundPackPanel } from './components/SoundPackPanel'
+import { CommandReference } from './components/CommandReference'
+import { PowerModule } from './modules/PowerModule'
+import { shouldSpeakTts } from '../../shared/audio-policy'
+import type { SoundEvent } from '../../shared/soundpack'
 import { applyAppearance } from './theme'
 import { usePrefersReducedMotion } from './hooks'
 import { actionForMode, deriveMode, headerModeActive, modeLabel } from '../../shared/modes'
@@ -37,7 +41,7 @@ export function App() {
   const [status, setStatus] = useState<ConnectionStatus | null>(null)
   const [actions, setActions] = useState<TriggerableAction[]>([])
   const [sim, setSim] = useState<SimulatorControls | null>(null)
-  const [panel, setPanel] = useState<'cockpit' | 'settings' | 'simulator'>('cockpit')
+  const [panel, setPanel] = useState<'cockpit' | 'settings' | 'simulator' | 'commands'>('cockpit')
   const [command, setCommand] = useState('')
   const [log, setLog] = useState<string[]>([])
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
@@ -51,8 +55,10 @@ export function App() {
 
   useEffect(() => {
     void window.graves.getConfig().then((next) => {
-      setConfig(next)
-      applyAppearance(next.theme, next.reducedMotion)
+      const migrated = { ...next, layouts: ensureTrackerModules(next.layouts) }
+      setConfig(migrated)
+      applyAppearance(migrated.theme, migrated.reducedMotion)
+      if (JSON.stringify(migrated.layouts) !== JSON.stringify(next.layouts)) void window.graves.updateConfig({ layouts: migrated.layouts })
     })
     void window.graves.getSnapshot().then((snap) => {
       setState(snap.state)
@@ -64,12 +70,15 @@ export function App() {
       window.graves.onState(setState),
       window.graves.onStatus(setStatus),
       window.graves.onActions(setActions),
-      window.graves.onSpeak((text) => {
+      window.graves.onSpeak((payload) => {
+        const text = typeof payload === 'string' ? payload : payload.text
+        const soundEvent = (typeof payload === 'string' ? 'command_ack' : payload.soundEvent ?? 'command_ack') as SoundEvent
         setVoicePhase('speaking')
         void window.graves.getConfig().then(async (latest) => {
           const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
-          const played = await playEvent('command_ack', latest, matches)
-          if (!played || latest.ttsFallback) await speak(text, latest)
+          window.speechSynthesis.cancel()
+          const played = await playEvent(soundEvent, latest, matches)
+          if (shouldSpeakTts(played, latest)) await speak(text, latest)
           setVoicePhase(latest.triggerMode === 'ptt' ? 'idle' : 'listening')
         })
       }),
@@ -77,13 +86,14 @@ export function App() {
         setLog((prev) => [`⚠ ${event.text}`, ...prev].slice(0, 12))
         void window.graves.getConfig().then(async (latest) => {
           const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
+          window.speechSynthesis.cancel()
           const played = await playEvent(soundEventForCallout(event.id), latest, matches)
-          if (!played || latest.ttsFallback) await speak(event.text, latest)
+          if (shouldSpeakTts(played, latest)) await speak(event.text, latest)
           setVoicePhase(latest.triggerMode === 'ptt' ? 'idle' : 'listening')
         })
       }),
       window.graves.onConfig((next) => {
-        setConfig(next)
+        setConfig({ ...next, layouts: ensureTrackerModules(next.layouts) })
         applyAppearance(next.theme, next.reducedMotion)
       }),
       window.graves.onVoicePhase(setVoicePhase)
@@ -200,6 +210,7 @@ export function App() {
           <button className={panel === 'cockpit' ? 'on' : ''} onClick={() => setPanel('cockpit')}>Cockpit</button>
           <button className={panel === 'simulator' ? 'on' : ''} onClick={() => setPanel('simulator')}>Simulator</button>
           <button className={panel === 'settings' ? 'on' : ''} onClick={() => setPanel('settings')}>Settings</button>
+          <button className={panel === 'commands' ? 'on' : ''} onClick={() => setPanel('commands')}>Commands</button>
           <button onClick={() => void window.graves.toggleOverlay()}>Overlay</button>
         </nav>
       </header>
@@ -283,7 +294,7 @@ export function App() {
             {layout.map((item) => (
               <div key={item.i} className={`module ${editing ? 'editing' : ''}`}>
                 <div className="module-title">
-                  <span>{MODULE_CATALOG.find((mod) => mod.id === item.i)?.title ?? item.i}</span>
+                  <span><i className="led" />{MODULE_CATALOG.find((mod) => mod.id === item.i)?.title ?? item.i}</span>
                   {editing && (
                     <button onClick={() => void onLayout(layout.filter((entry) => entry.i !== item.i))}>Remove</button>
                   )}
@@ -446,6 +457,17 @@ export function App() {
             />
           </div>
         </section>
+      )}
+
+      {panel === 'commands' && (
+        <CommandReference
+          onTest={(phrase) => {
+            setVoicePhase('triggered')
+            void window.graves.command(phrase, 'typed').then((result) => {
+              setLog((prev) => [result.message, ...prev].slice(0, 12))
+            })
+          }}
+        />
       )}
 
       {panel === 'settings' && (
@@ -641,8 +663,10 @@ function renderModule(
       return <WeaponsModule state={state} />
     case 'vitals':
       return <VitalsModule state={state} />
+    case 'power':
+      return <PowerModule state={state} />
     case 'actions':
-      return <ActionsModule actions={actions} onTrigger={(name) => void window.graves.trigger(name)} />
+      return <ActionsModule actions={actions} state={state} onTrigger={(name) => void window.graves.trigger(name)} />
     case 'debug':
       return <DebugModule state={state} />
     case 'crimestat':

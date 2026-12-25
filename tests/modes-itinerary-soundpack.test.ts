@@ -100,6 +100,17 @@ describe('sound pack matching', () => {
     expect(matches.mode_mining).toContain('/pack/mining/start.mp3')
   })
 
+  it('does not map shields_low onto stand down yellow alert', () => {
+    const matches = matchSoundPack([
+      { path: '/hcs/stand down yellow alert confirmed.mp3', name: 'stand down yellow alert confirmed.mp3', folder: '' },
+      { path: '/hcs/Power Management/All power to shields.mp3', name: 'All power to shields.mp3', folder: 'Power Management' },
+      { path: '/hcs/Power Management/Balance power back to engines systems and weapons.mp3', name: 'Balance power back to engines systems and weapons.mp3', folder: 'Power Management' }
+    ])
+    expect(matches.shields_low).not.toContain('/hcs/stand down yellow alert confirmed.mp3')
+    expect(matches.power_shields_max).toContain('/hcs/Power Management/All power to shields.mp3')
+    expect(matches.power_balance).toContain('/hcs/Power Management/Balance power back to engines systems and weapons.mp3')
+  })
+
   it('picks a variation without immediately repeating the last clip', () => {
     const paths = ['a.wav', 'b.wav', 'c.wav']
     const first = pickClip(paths, null, () => 0)

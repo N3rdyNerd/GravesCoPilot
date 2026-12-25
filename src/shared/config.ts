@@ -32,7 +32,7 @@ export function defaultConfig(): AppConfig {
     commsFilter: false,
     soundPackPath: '',
     soundPackEnabled: false,
-    ttsFallback: true,
+    ttsFallback: false,
     soundPackOverrides: {},
     voiceAttackPath: '',
     voiceAttackEnabled: false,

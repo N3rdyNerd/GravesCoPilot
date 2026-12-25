@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { SOUND_EVENTS, type SoundClip } from '../../../shared/soundpack'
+import { useEffect, useMemo, useState } from 'react'
+import { SOUND_EVENTS, filterClips, type SoundClip } from '../../../shared/soundpack'
 import type { AppConfig } from '../../../shared/types'
 import { playClip } from '../audio'
 
@@ -12,6 +12,8 @@ export function SoundPackPanel({
 }) {
   const [clips, setClips] = useState<SoundClip[]>([])
   const [matches, setMatches] = useState<Record<string, string[]>>({})
+  const [query, setQuery] = useState('')
+  const [picking, setPicking] = useState<string | null>(null)
 
   useEffect(() => {
     if (!config.soundPackPath) return
@@ -22,6 +24,7 @@ export function SoundPackPanel({
   }, [config.soundPackPath])
 
   const matchedEvents = SOUND_EVENTS.filter((event) => (config.soundPackOverrides[event] || matches[event]?.length)).length
+  const visible = useMemo(() => filterClips(clips, query).slice(0, 80), [clips, query])
 
   return (
     <>
@@ -55,35 +58,27 @@ export function SoundPackPanel({
       </p>
       <label className="switch">
         <input type="checkbox" checked={config.ttsFallback} onChange={(event) => void save({ ttsFallback: event.target.checked })} />
-        TTS Fallback for dynamic text
+        Fallback to Windows TTS when an event has no sound-pack clip
+      </label>
+      <p className="help">When a mapped clip plays, Windows TTS stays silent. TTS fallback only runs if no clip played.</p>
+      <label>
+        Search clips by folder or spoken phrase
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="shields, power management, affirmative" />
       </label>
       <div className="sound-map">
         {SOUND_EVENTS.map((event) => {
           const options = matches[event] ?? []
           const selected = config.soundPackOverrides[event] ?? ''
           return (
-            <label key={event}>
-              {event}
-              <select
-                value={selected}
-                onChange={(eventChange) =>
-                  void save({
-                    soundPackOverrides: { ...config.soundPackOverrides, [event]: eventChange.target.value }
-                  })
-                }
-              >
-                <option value="">Auto ({options.length})</option>
-                {clips.map((clip) => (
-                  <option key={clip.path} value={clip.path}>
-                    {clip.folder ? `${clip.folder}/` : ''}
-                    {clip.name}
-                  </option>
-                ))}
-              </select>
+            <div key={event} className="sound-row">
+              <b>{event}</b>
+              <span className="help">{selected || options[0] || 'No clip'}</span>
+              <button onClick={() => setPicking(picking === event ? null : event)}>Browse</button>
               <button
                 onClick={async () => {
                   const path = selected || options[0]
                   if (!path) return
+                  window.speechSynthesis.cancel()
                   const bytes = await window.graves.readSoundClip(path)
                   await playClip(bytes, config)
                 }}
@@ -99,7 +94,23 @@ export function SoundPackPanel({
               >
                 Clear
               </button>
-            </label>
+              {picking === event && (
+                <div className="clip-browser">
+                  {visible.map((clip) => (
+                    <button
+                      key={clip.path}
+                      onClick={() => {
+                        void save({ soundPackOverrides: { ...config.soundPackOverrides, [event]: clip.path } })
+                        setPicking(null)
+                      }}
+                    >
+                      {clip.folder ? `${clip.folder} / ` : ''}
+                      {clip.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           )
         })}
       </div>
@@ -116,19 +127,6 @@ export function SoundPackPanel({
         VoiceAttack.exe path
         <input value={config.voiceAttackPath} onChange={(event) => void save({ voiceAttackPath: event.target.value })} />
       </label>
-      <div className="sound-map">
-        {SOUND_EVENTS.map((event) => (
-          <label key={`va-${event}`}>
-            {event} command
-            <input
-              value={config.voiceAttackCommands[event] ?? ''}
-              onChange={(eventChange) =>
-                void save({ voiceAttackCommands: { ...config.voiceAttackCommands, [event]: eventChange.target.value } })
-              }
-            />
-          </label>
-        ))}
-      </div>
     </>
   )
 }

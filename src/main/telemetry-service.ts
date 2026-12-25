@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { CalloutEngine } from '../shared/copilot/callouts'
 import { operatorModeForLabel, parseCommand, resolveActionName, shouldTriggerToggle, speakQuery } from '../shared/copilot/commands'
+import { balancePower, giveRemaining, halfPower, maxPower, setShare, type PowerAllocation, type PowerIntent } from '../shared/power'
 import { emptyState, normalizeFrame } from '../shared/telemetry/normalize'
 import { SimulatorEngine, type SimulatorControls } from '../shared/simulator/engine'
 import type {
@@ -26,6 +27,7 @@ export class TelemetryService extends EventEmitter {
   private status: ConnectionStatus
   private callouts: CalloutEngine
   private lastContract: unknown = null
+  private commandedAllocation: PowerAllocation = balancePower()
 
   constructor(config: AppConfig) {
     super()
@@ -92,6 +94,33 @@ export class TelemetryService extends EventEmitter {
     return { ok: false, message: `Could not reach operator mode ${mode}. Cycle it in the ship if the action is unavailable.` }
   }
 
+  async applyPower(intent: PowerIntent): Promise<{ ok: boolean; message: string }> {
+    const current = this.state.power?.allocation ?? this.commandedAllocation
+    let next = current
+    if (intent.kind === 'balance') next = balancePower()
+    else if (intent.system && intent.kind === 'max') next = maxPower(intent.system)
+    else if (intent.system && intent.kind === 'half') next = halfPower(intent.system)
+    else if (intent.system && intent.kind === 'percent') next = setShare(current, intent.system, intent.percent ?? 50)
+    else if (intent.system && intent.kind === 'remaining') next = giveRemaining(current, intent.system)
+    return this.setAllocation(next, intent)
+  }
+
+  async setAllocation(next: PowerAllocation, intent?: PowerIntent): Promise<{ ok: boolean; message: string }> {
+    this.commandedAllocation = next
+    if (this.config.simulator) {
+      this.simulator.setAllocation(next.weapons, next.shields, next.engines)
+      return { ok: true, message: `Power ${next.weapons}/${next.shields}/${next.engines}` }
+    }
+    const action = resolvePowerAction(intent, this.actions)
+    if (!action) {
+      return {
+        ok: true,
+        message: 'Star Citizen 5.0 telemetry does not report power pips. Allocation is shown locally; no matching TriggerGameAction was listed.'
+      }
+    }
+    return this.trigger(action)
+  }
+
   async trigger(actionName: string): Promise<{ ok: boolean; message: string }> {
     if (this.config.simulator) {
       this.simulator.applyAction(actionName)
@@ -107,7 +136,7 @@ export class TelemetryService extends EventEmitter {
     }
   }
 
-  async handleUtterance(text: string, source: 'speech' | 'typed' | 'ptt'): Promise<{ spoken?: string; message: string }> {
+  async handleUtterance(text: string, source: 'speech' | 'typed' | 'ptt'): Promise<{ spoken?: string; message: string; soundEvent?: string }> {
     const requireKeyphrase = source === 'speech' && this.config.triggerMode !== 'ptt'
     const effective = parseCommand(text, this.config.keyphrase, requireKeyphrase)
 
@@ -115,9 +144,19 @@ export class TelemetryService extends EventEmitter {
     if (effective.kind === 'unknown') return { spoken: 'Command not recognized.', message: `Unknown command: ${effective.phrase}` }
 
     if (effective.kind === 'query' && effective.query) {
-      const spoken = speakQuery(effective.query, this.state)
-      this.emit('speak', spoken)
-      return { spoken, message: spoken }
+      const spoken =
+        effective.query === 'itinerary'
+          ? nextStopSpeech(this.config.itinerary)
+          : speakQuery(effective.query, this.state)
+      this.emit('speak', { text: spoken, soundEvent: 'command_ack' })
+      return { spoken, message: spoken, soundEvent: 'command_ack' }
+    }
+
+    if (effective.kind === 'action' && effective.power) {
+      const result = await this.applyPower(effective.power)
+      const spoken = result.ok ? 'Acknowledged.' : result.message
+      this.emit('speak', { text: spoken, soundEvent: effective.soundEvent ?? 'power_adjust' })
+      return { spoken, message: result.message, soundEvent: effective.soundEvent ?? 'power_adjust' }
     }
 
     if (effective.kind === 'action' && effective.actionName) {
@@ -125,19 +164,19 @@ export class TelemetryService extends EventEmitter {
       if (operator) {
         const result = await this.switchOperatorMode(operator)
         const spoken = result.ok ? 'Acknowledged.' : result.message
-        this.emit('speak', spoken)
-        return { spoken, message: result.message }
+        this.emit('speak', { text: spoken, soundEvent: effective.soundEvent ?? 'command_ack' })
+        return { spoken, message: result.message, soundEvent: effective.soundEvent ?? 'command_ack' }
       }
       const actionName = resolveActionName(effective.actionName, this.actions)
       if (!shouldTriggerToggle(actionName, effective.desired, this.state)) {
         const spoken = 'Already in that state.'
-        this.emit('speak', spoken)
-        return { spoken, message: spoken }
+        this.emit('speak', { text: spoken, soundEvent: 'command_ack' })
+        return { spoken, message: spoken, soundEvent: 'command_ack' }
       }
       const result = await this.trigger(actionName)
       const spoken = result.ok ? 'Acknowledged.' : result.message
-      this.emit('speak', spoken)
-      return { spoken, message: result.message }
+      this.emit('speak', { text: spoken, soundEvent: effective.soundEvent ?? 'command_ack' })
+      return { spoken, message: result.message, soundEvent: effective.soundEvent ?? 'command_ack' }
     }
 
     return { message: 'No action taken.' }
@@ -206,6 +245,14 @@ export class TelemetryService extends EventEmitter {
 
   private ingest(frame: unknown): void {
     this.state = normalizeFrame(frame, this.state)
+    if (this.state.power && !this.state.power.allocationLive) {
+      this.state = {
+        ...this.state,
+        power: { ...this.state.power, allocation: this.commandedAllocation, allocationLive: false }
+      }
+    } else if (this.state.power?.allocationLive) {
+      this.commandedAllocation = this.state.power.allocation
+    }
     this.frames += 1
     const now = Date.now()
     if (now - this.fpsWindow >= 1000) {
@@ -259,6 +306,22 @@ export class TelemetryService extends EventEmitter {
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function nextStopSpeech(itinerary: { stops: Array<{ name: string; done: boolean }>; activeIndex: number }): string {
+  const stop = itinerary.stops[itinerary.activeIndex]
+  return stop ? `Next stop: ${stop.name}.` : 'No itinerary stop is active.'
+}
+
+function resolvePowerAction(intent: PowerIntent | undefined, actions: TriggerableAction[]): string | null {
+  if (!intent) return null
+  const names = actions.map((action) => action.actionName)
+  const pick = (pattern: RegExp) => names.find((name) => pattern.test(name)) ?? null
+  if (intent.kind === 'balance') return pick(/power.*(reset|balance|equal)/i)
+  if (intent.system === 'shields' && intent.kind === 'max') return pick(/power.*(shield).*(max|all|full)|shield.*power/i)
+  if (intent.system === 'engines' && intent.kind === 'max') return pick(/power.*(engine|thrust).*(max|all|full)/i)
+  if (intent.system === 'weapons' && intent.kind === 'max') return pick(/power.*(weapon).*(max|all|full)/i)
+  return pick(/power.*(pip|alloc|preset|focus)/i)
 }
 
 export type { CalloutEvent }

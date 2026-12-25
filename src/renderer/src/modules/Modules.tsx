@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CopilotState, TriggerableAction } from '../../../shared/types'
-import { actionLabel } from '../../../shared/actions'
 import { faceLabel } from '../../../shared/telemetry/normalize'
 import { num, pct } from '../format'
 import { useSmoothed } from '../hooks'
@@ -228,19 +227,42 @@ export function VitalsModule({ state }: { state: CopilotState }) {
   )
 }
 
+const SWITCHBOARD: Array<{ label: string; action: string; active?: (state: CopilotState) => boolean }> = [
+  { label: 'GEAR', action: 'v_toggle_landing_system', active: (state) => state.flight?.gear === 'DEPLOYED' || state.flight?.gear === 'DEPLOYING' },
+  { label: 'VTOL', action: 'v_vtol_toggle' },
+  { label: 'LIGHTS', action: 'v_lights', active: (state) => Boolean(state.flight?.lights) },
+  { label: 'DOORS', action: 'v_toggle_all_doors', active: (state) => state.flight?.doorsOpen === 'OPENED' },
+  { label: 'LOCKS', action: 'v_toggle_all_doorlocks' },
+  { label: 'DOCKING', action: 'v_docking_request' },
+  { label: 'COUPLED', action: 'v_ifcs_vector_decoupling_toggle' },
+  { label: 'CRUISE', action: 'v_ifcs_cruise_control_toggle' },
+  { label: 'LIMITER', action: 'v_ifcs_speed_limiter_toggle' },
+  { label: 'G-SAFE', action: 'v_ifcs_gsafe_toggle' },
+  { label: 'NVG', action: 'v_light_amplification_toggle' },
+  { label: 'STARMAP', action: 'mobiglas' },
+  { label: 'PING', action: 'v_radar_ping' }
+]
+
 export function ActionsModule({
   actions,
+  state,
   onTrigger
 }: {
   actions: TriggerableAction[]
+  state: CopilotState
   onTrigger: (name: string) => void
 }) {
   if (!actions.length) return <Empty text="No triggerable actions yet. Connect with Game Telemetry Actions enabled, or use Simulator Mode." />
   return (
-    <div className="action-pad">
-      {actions.map((action) => (
-        <button key={action.actionName} onClick={() => onTrigger(action.actionName)}>
-          {actionLabel(action.actionName)}
+    <div className="switchboard">
+      {SWITCHBOARD.map((entry) => (
+        <button
+          key={entry.action}
+          className={`rocker ${entry.active?.(state) ? 'on' : ''}`}
+          onClick={() => onTrigger(entry.action)}
+        >
+          <i />
+          <span>{entry.label}</span>
         </button>
       ))}
     </div>

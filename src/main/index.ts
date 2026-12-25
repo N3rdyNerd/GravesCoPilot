@@ -172,6 +172,9 @@ function bindIpc(): void {
   ipcMain.handle('telemetry:snapshot', () => telemetry.snapshot())
   ipcMain.handle('telemetry:trigger', (_event, actionName: string) => telemetry.trigger(actionName))
   ipcMain.handle('telemetry:operator', (_event, mode: SimulatorControls['operatorMode']) => telemetry.switchOperatorMode(mode))
+  ipcMain.handle('telemetry:power', (_event, allocation: { weapons: number; shields: number; engines: number }) =>
+    telemetry.setAllocation(allocation)
+  )
   ipcMain.handle('telemetry:reconnect', () => telemetry.start())
   ipcMain.handle('voice:command', async (_event, payload: { text: string; source: 'speech' | 'typed' | 'ptt' }) => {
     broadcast('voice:phase', 'triggered' satisfies VoicePhase)
@@ -206,7 +209,7 @@ function bindIpc(): void {
     if (result.canceled || !result.filePaths[0]) return null
     const path = result.filePaths[0]
     const clips = scanSoundPack(path)
-    const next = store.update({ soundPackPath: path, soundPackEnabled: true })
+    const next = store.update({ soundPackPath: path, soundPackEnabled: true, ttsFallback: false })
     telemetry.applyConfig(next)
     broadcast('config:state', next)
     return { path, clips, matches: matchSoundPack(clips) }
@@ -233,9 +236,11 @@ app.whenReady().then(() => {
   telemetry.on('state', (state) => broadcast('telemetry:state', state))
   telemetry.on('status', (status) => broadcast('telemetry:status', status))
   telemetry.on('actions', (actions) => broadcast('telemetry:actions', actions))
-  telemetry.on('speak', (text) => {
+  telemetry.on('speak', (payload: string | { text: string; soundEvent?: string }) => {
+    const text = typeof payload === 'string' ? payload : payload.text
+    const soundEvent = typeof payload === 'string' ? 'command_ack' : payload.soundEvent ?? 'command_ack'
     broadcast('voice:phase', 'speaking' satisfies VoicePhase)
-    broadcast('voice:speak', text)
+    broadcast('voice:speak', { text, soundEvent })
   })
   telemetry.on('callout', (event) => {
     broadcast('voice:callout', event)

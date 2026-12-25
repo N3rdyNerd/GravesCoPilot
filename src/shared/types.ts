@@ -148,6 +148,17 @@ export interface CopilotState {
   crewRole: string | null
   operatorMode: string | null
   locomotion: string | null
+  power: PowerState | null
+}
+
+export interface PowerState {
+  powerplants: boolean | null
+  engines: boolean | null
+  weapons: boolean | null
+  shields: boolean | null
+  coolers: boolean | null
+  allocation: { weapons: number; shields: number; engines: number }
+  allocationLive: boolean
 }
 
 export interface TriggerableAction {
@@ -261,6 +272,8 @@ export interface ParsedCommand {
   query?: StatusQuery
   desired?: 'on' | 'off' | 'toggle'
   label?: string
+  soundEvent?: string
+  power?: import('./power').PowerIntent
 }
 
 export type StatusQuery =
@@ -271,6 +284,8 @@ export type StatusQuery =
   | 'vitals'
   | 'quantum'
   | 'location'
+  | 'contract'
+  | 'itinerary'
 
 export interface VoiceHeard {
   text: string

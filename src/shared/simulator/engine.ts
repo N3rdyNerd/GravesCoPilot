@@ -21,6 +21,13 @@ export interface SimulatorControls {
   radiation: boolean
   lowOxygen: boolean
   highG: boolean
+  shipPower: boolean
+  enginesPower: boolean
+  shieldsPower: boolean
+  weaponsPower: boolean
+  powerWeapons: number
+  powerShields: number
+  powerEngines: number
 }
 
 export const DEFAULT_CONTROLS: SimulatorControls = {
@@ -42,7 +49,14 @@ export const DEFAULT_CONTROLS: SimulatorControls = {
   sampleContract: true,
   radiation: false,
   lowOxygen: false,
-  highG: false
+  highG: false,
+  shipPower: true,
+  enginesPower: true,
+  shieldsPower: true,
+  weaponsPower: true,
+  powerWeapons: 33,
+  powerShields: 33,
+  powerEngines: 34
 }
 
 interface SimShip {
@@ -98,6 +112,21 @@ export class SimulatorEngine {
       const index = order.indexOf(this.controls.operatorMode as (typeof order)[number])
       this.controls.operatorMode = order[(index + 1) % order.length]
     }
+    if (actionName === 'v_power_toggle') this.controls.shipPower = !this.controls.shipPower
+    if (actionName === 'v_power_toggle_thrusters') this.controls.enginesPower = !this.controls.enginesPower
+    if (actionName === 'v_power_toggle_shields') this.controls.shieldsPower = !this.controls.shieldsPower
+    if (actionName === 'v_power_toggle_weapons') this.controls.weaponsPower = !this.controls.weaponsPower
+    if (actionName === 'v_power_preset_weapons_max') this.setAllocation(100, 0, 0)
+    if (actionName === 'v_power_preset_shields_max') this.setAllocation(0, 100, 0)
+    if (actionName === 'v_power_preset_engines_max') this.setAllocation(0, 0, 100)
+    if (actionName === 'v_power_preset_shields_half') this.setAllocation(25, 50, 25)
+    if (actionName === 'v_power_reset') this.setAllocation(33, 33, 34)
+  }
+
+  setAllocation(weapons: number, shields: number, engines: number): void {
+    this.controls.powerWeapons = weapons
+    this.controls.powerShields = shields
+    this.controls.powerEngines = engines
   }
 
   listActions(): TriggerableAction[] {
@@ -234,15 +263,20 @@ export class SimulatorEngine {
             }
           },
           power: {
-            powerplants: true,
-            engines: true,
-            weapons: true,
+            powerplants: this.controls.shipPower,
+            engines: this.controls.enginesPower,
+            weapons: this.controls.weaponsPower,
             coolers: true,
             lifeSupport: true,
             gravityGenerators: true,
             sensors: true,
-            shieldGenerators: true,
-            shieldEmitters: true
+            shieldGenerators: this.controls.shieldsPower,
+            shieldEmitters: this.controls.shieldsPower
+          },
+          powerAllocation: {
+            weapons: this.controls.powerWeapons,
+            shields: this.controls.powerShields,
+            engines: this.controls.powerEngines
           },
           shields: { level: shieldLevel, faces: [...this.ship.shields] },
           health: this.ship.hull,

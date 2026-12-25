@@ -191,6 +191,13 @@ That writes `dist/GravesCoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.5
+
+- Local HCS clips no longer overlap Windows TTS. Fallback TTS only speaks when an event has no clip.
+- Sound-pack matching now uses HCS folder and spoken-filename phrases, with a searchable clip browser.
+- Voice commands accept natural variations and power allocation lines such as half power to shields.
+- The cockpit uses MFD bezels, a Power Management panel, and a Ship Systems switchboard.
+
 ### 0.1.0-alpha.4
 
 - Cockpit mode bar follows Master Mode, Operator Mode, and locomotion, with a spool sweep while the master mode is changing.

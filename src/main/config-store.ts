@@ -14,6 +14,7 @@ export class ConfigStore {
   constructor() {
     this.path = join(app.getPath('userData'), 'gravescopilot.json')
     this.data = this.read()
+    this.write()
   }
 
   get(): AppConfig {
@@ -49,7 +50,7 @@ export class ConfigStore {
         ttsVolume: clamp(parsed.ttsVolume, 0, 1, base.ttsVolume),
         commsFilter: Boolean(parsed.commsFilter),
         soundPackEnabled: Boolean(parsed.soundPackEnabled),
-        ttsFallback: parsed.ttsFallback !== false,
+        ttsFallback: parsed.soundPackEnabled ? Boolean(parsed.ttsFallback) : parsed.ttsFallback !== false,
         soundPackOverrides: parsed.soundPackOverrides ?? {},
         voiceAttackCommands: parsed.voiceAttackCommands ?? {},
         itinerary: safeItinerary(parsed.itinerary),

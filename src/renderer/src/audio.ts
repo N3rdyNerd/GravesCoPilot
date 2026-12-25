@@ -60,6 +60,7 @@ export async function playEvent(event: SoundEvent, config: AppConfig, matches: R
   const chosen = pickClip(paths, lastClip.get(event) ?? null)
   if (!chosen) return false
   lastClip.set(event, chosen)
+  window.speechSynthesis.cancel()
   const bytes = await window.graves.readSoundClip(chosen)
   if (config.commsFilter) await playChirp('open', config.ttsVolume)
   await playClip(bytes, config)

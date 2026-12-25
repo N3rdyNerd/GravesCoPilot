@@ -139,12 +139,15 @@ describe('CrimeStat and contract telemetry', () => {
       ...DEFAULT_LAYOUTS,
       layouts: {
         ...DEFAULT_LAYOUTS.layouts,
-        pilot: DEFAULT_LAYOUTS.layouts.pilot.filter((item) => item.i !== 'crimestat' && item.i !== 'contract' && item.i !== 'itinerary')
+        pilot: DEFAULT_LAYOUTS.layouts.pilot.filter((item) => item.i !== 'crimestat' && item.i !== 'contract' && item.i !== 'itinerary' && item.i !== 'power')
       }
     }
     const next = ensureTrackerModules(old)
     expect(next.layouts.pilot.some((item) => item.i === 'crimestat')).toBe(true)
     expect(next.layouts.pilot.some((item) => item.i === 'itinerary')).toBe(true)
+    expect(next.layouts.pilot.some((item) => item.i === 'power')).toBe(true)
+    const power = next.layouts.pilot.find((item) => item.i === 'power')
+    expect(power?.y).toBeLessThan(20)
     expect(MODULE_CATALOG.some((mod) => mod.id === 'contract')).toBe(true)
   })
 })

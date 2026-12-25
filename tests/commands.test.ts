@@ -59,6 +59,15 @@ describe('wake keyphrase and command parser', () => {
     expect(phrases.some((phrase) => phrase.toLowerCase().includes('nettie landing gear up'))).toBe(true)
   })
 
+  it('understands natural power and ship phrases', () => {
+    expect(parseCommand('half power to shields', 'Computer', false)).toMatchObject({ power: { kind: 'half', system: 'shields' } })
+    expect(parseCommand('give remaining power to engines', 'Computer', false)).toMatchObject({ power: { kind: 'remaining', system: 'engines' } })
+    expect(parseCommand('reset power levels', 'Computer', false)).toMatchObject({ power: { kind: 'balance' } })
+    expect(parseCommand('power up the ship', 'Computer', false)).toMatchObject({ actionName: 'v_power_toggle', desired: 'on' })
+    expect(parseCommand('drop the gear', 'Computer', false)).toMatchObject({ actionName: 'v_toggle_landing_system', desired: 'on' })
+    expect(parseCommand('pop the doors', 'Computer', false)).toMatchObject({ actionName: 'v_toggle_all_doors', desired: 'on' })
+  })
+
   it('speaks current telemetry for a fuel check', () => {
     const state = emptyState()
     state.fuel = { hydrogen: 0.5, quantum: 0.25 }

@@ -11,8 +11,10 @@ import type {
   VehicleIdentity,
   ContractState,
   VitalsState,
-  WeaponStateView
+  WeaponStateView,
+  PowerState
 } from '../types'
+import { BALANCED_POWER } from '../power'
 
 const SPACE_ALT = 1_000_000
 const ABS_ZERO = -273
@@ -170,6 +172,27 @@ function flightOf(vehicleState: Rec | null): FlightState | null {
     doorsOpen: enumName(doors?.openState ?? doors?.open_state),
     masterMode: enumName(master?.mode),
     masterModeSpooled: bool(master?.spooled)
+  }
+}
+
+function powerOf(vehicleState: Rec | null, previous: PowerState | null): PowerState | null {
+  const power = rec(vehicleState?.power)
+  if (!power && !previous) return null
+  const allocation = rec(vehicleState?.powerAllocation ?? vehicleState?.power_allocation)
+  return {
+    powerplants: bool(power?.powerplants),
+    engines: bool(power?.engines),
+    weapons: bool(power?.weapons),
+    shields: bool(power?.shieldGenerators ?? power?.shield_generators),
+    coolers: bool(power?.coolers),
+    allocation: allocation
+      ? {
+          weapons: Number(allocation.weapons ?? 33),
+          shields: Number(allocation.shields ?? 33),
+          engines: Number(allocation.engines ?? 34)
+        }
+      : previous?.allocation ?? { ...BALANCED_POWER },
+    allocationLive: Boolean(allocation)
   }
 }
 
@@ -388,7 +411,8 @@ export function emptyState(): CopilotState {
     seatName: null,
     crewRole: null,
     operatorMode: null,
-    locomotion: null
+    locomotion: null,
+    power: null
   }
 }
 
@@ -421,7 +445,8 @@ export function normalizeFrame(raw: unknown, previous?: CopilotState | null): Co
     seatName: str(actorState?.seatName ?? actorState?.seat_name),
     crewRole: enumName(actorState?.crewRole ?? actorState?.crew_role),
     operatorMode: enumName(actorState?.operatorMode ?? actorState?.operator_mode),
-    locomotion: enumName(actorState?.locomotion)
+    locomotion: enumName(actorState?.locomotion),
+    power: powerOf(vehicleState, previous?.power ?? null)
   }
   next.warnings = warningsOf(next)
   return next

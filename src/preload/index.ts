@@ -9,7 +9,7 @@ const api = {
   getSnapshot: (): Promise<{ state: CopilotState; status: ConnectionStatus; actions: TriggerableAction[] }> =>
     ipcRenderer.invoke('telemetry:snapshot'),
   trigger: (actionName: string): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('telemetry:trigger', actionName),
-  command: (text: string, source: 'speech' | 'typed' | 'ptt'): Promise<{ spoken?: string; message: string }> =>
+  command: (text: string, source: 'speech' | 'typed' | 'ptt'): Promise<{ spoken?: string; message: string; soundEvent?: string }> =>
     ipcRenderer.invoke('voice:command', { text, source }),
   setSimulator: (patch: Partial<SimulatorControls>): Promise<SimulatorControls> => ipcRenderer.invoke('simulator:set', patch),
   getSimulator: (): Promise<SimulatorControls> => ipcRenderer.invoke('simulator:get'),
@@ -26,10 +26,12 @@ const api = {
   voiceAttack: (command: string): Promise<void> => ipcRenderer.invoke('soundpack:voiceattack', command),
   switchOperatorMode: (mode: SimulatorControls['operatorMode']): Promise<{ ok: boolean; message: string }> =>
     ipcRenderer.invoke('telemetry:operator', mode),
+  setPower: (allocation: { weapons: number; shields: number; engines: number }): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke('telemetry:power', allocation),
   onState: (handler: (state: CopilotState) => void) => subscribe('telemetry:state', handler),
   onStatus: (handler: (status: ConnectionStatus) => void) => subscribe('telemetry:status', handler),
   onActions: (handler: (actions: TriggerableAction[]) => void) => subscribe('telemetry:actions', handler),
-  onSpeak: (handler: (text: string) => void) => subscribe('voice:speak', handler),
+  onSpeak: (handler: (payload: string | { text: string; soundEvent?: string }) => void) => subscribe('voice:speak', handler),
   onCallout: (handler: (event: { id: string; text: string; critical: boolean }) => void) => subscribe('voice:callout', handler),
   onPtt: (handler: (down: boolean) => void) => subscribe('voice:ptt', handler),
   onOverlay: (handler: (state: { visible: boolean; locked: boolean }) => void) => subscribe('overlay:state', handler),

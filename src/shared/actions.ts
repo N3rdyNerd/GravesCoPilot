@@ -17,7 +17,16 @@ export const FALLBACK_ACTIONS: TriggerableAction[] = [
   { actionName: 'mobiglas', category: 'player', holdable: false },
   { actionName: 'v_vtol_toggle', category: 'spaceship_general', holdable: false },
   { actionName: 'v_ifcs_vector_decoupling_toggle', category: 'spaceship_ifcs', holdable: false },
-  { actionName: 'v_light_amplification_toggle', category: 'seat_general', holdable: false }
+  { actionName: 'v_light_amplification_toggle', category: 'seat_general', holdable: false },
+  { actionName: 'v_power_preset_weapons_max', category: 'spaceship_power', holdable: false },
+  { actionName: 'v_power_preset_shields_max', category: 'spaceship_power', holdable: false },
+  { actionName: 'v_power_preset_engines_max', category: 'spaceship_power', holdable: false },
+  { actionName: 'v_power_preset_shields_half', category: 'spaceship_power', holdable: false },
+  { actionName: 'v_power_reset', category: 'spaceship_power', holdable: false },
+  { actionName: 'v_docking_request', category: 'spaceship_docking', holdable: false },
+  { actionName: 'v_quantum_spool', category: 'spaceship_quantum', holdable: false },
+  { actionName: 'v_quantum_engage', category: 'spaceship_quantum', holdable: false },
+  { actionName: 'v_radar_ping', category: 'spaceship_radar', holdable: false }
 ]
 
 export const ACTION_LABELS: Record<string, string> = {
