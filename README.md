@@ -191,6 +191,12 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.9.2
+
+- The Curated Bridge pulls the wing panels in around a larger Netty core, so the center of the cockpit is no longer a wide empty gap.
+- Sparse bridge panels now show live fuel, hull, shield, docking, location, and quantum tiles. Signals Star Citizen does not publish stay marked unread.
+- The title, mode, and tab bars are shorter, and Simulator Mode is a compact header badge instead of a full-width banner.
+
 ### 0.1.0-alpha.9.1
 
 - Curated Bridge wedges keep their titles, labels, and buttons inside the angled edges, and every sculpted panel now has a glowing bezel on all four sides.

@@ -41,6 +41,7 @@ import { COMMAND_CATALOG } from '../../shared/copilot/commands'
 import type { BridgeModeId, LayoutMode, LearnedPhrase, ListenMode, ReflexSettings, SpeechEngineId, WhisperThreadPreset } from '../../shared/types'
 import { BRIDGE_MODES, deriveBridgeMode } from '../../shared/bridge'
 import { CuratedBridge } from './bridge/CuratedBridge'
+import { DockingPanel, FuelVitalsPanel, LocationPanel, QuantumPanel, Tile } from './bridge/BridgePanels'
 import type { UpdaterStatus } from '../../shared/updater'
 
 const Grid = WidthProvider(GridLayout)
@@ -285,6 +286,7 @@ export function App() {
           </div>
         </div>
         <span className={`reflex-pill reflex-${config.reflex?.mode ?? 'off'}`}>{reflexModeLabel(config.reflex?.mode ?? 'off')}</span>
+        {status?.simulator && <span className="sim-pill" title={status.hint ?? 'Simulator Mode'}>SIM</span>}
       </header>
       <div className="mode-bar bridge-modes">
           <span>Ship</span>
@@ -333,7 +335,7 @@ export function App() {
         </nav>
       </header>
 
-      {status?.hint && <div className="hint">{status.hint}</div>}
+      {status?.hint && !status.simulator && <div className="hint">{status.hint}</div>}
 
       {panel === 'cockpit' && (
         <>
@@ -1054,17 +1056,19 @@ function renderBridgePanel(
   if (id === 'voice-feed') {
     return <div className="bridge-feed">{(eventLog.slice(0, 6).length ? eventLog.slice(0, 6) : [{ at: Date.now(), kind: 'mic' as const, message: 'No voice events yet.' }]).map((entry, index) => <div key={`${entry.at}-${index}`}>{entry.message}</div>)}</div>
   }
-  if (id === 'location') return <p>{state?.vitals?.location ?? 'Location is not in the current telemetry frame.'}</p>
-  if (id === 'comms') return <p>ATC and helmet comms are not published on the telemetry stream. Use the ship radio in-game.</p>
-  if (id === 'docking') return <p>{state?.flight?.landed ? 'Landed.' : 'Docking state is inferred from landing gear and altitude only.'} Gear {state?.flight?.gear ?? 'unread'}.</p>
-  if (id === 'mining') return <p>Mining laser charge and fracture are not in the Alpha 5 telemetry stream. Operator mode: {state?.operatorMode ?? 'unknown'}.</p>
-  if (id === 'salvage') return <p>Salvage scraper telemetry is not in the Alpha 5 stream. Operator mode: {state?.operatorMode ?? 'unknown'}.</p>
-  if (id === 'cargo') return <p>Cargo SCU is not published by Game Telemetry. Track the haul on the contract and itinerary panels.</p>
-  if (id === 'scanner') return <p>Scanner composition is not in the telemetry stream.</p>
-  if (id === 'threat') return <p>{state?.annunciators.some((light) => light.id === 'misl' && light.severity === 'warning') ? 'Missile lock warning.' : 'No missile lock on the annunciator panel.'}</p>
-  if (id === 'reflex') return <p>{reflexModeLabel(config.reflex?.mode ?? 'off')}. Medpen reflex is {config.reflex?.healthCritical.enabled ? 'armed' : 'off'}.</p>
-  if (id === 'oxygen') return <p>Oxygen {state?.vitals?.oxygen.ratio !== null && state?.vitals?.oxygen.ratio !== undefined ? `${Math.round(state.vitals.oxygen.ratio * 100)}%` : 'unread'}.</p>
-  if (id === 'loadout') return <p>Inventory is not published by Game Telemetry.</p>
+  if (id === 'fuel') return <FuelVitalsPanel state={state} />
+  if (id === 'quantum') return <QuantumPanel state={state} />
+  if (id === 'location') return <LocationPanel state={state} />
+  if (id === 'comms') return <p className="help">ATC and helmet comms are not published on the telemetry stream. Use the ship radio in-game.</p>
+  if (id === 'docking') return <DockingPanel state={state} />
+  if (id === 'mining') return <div className="bridge-tiles"><Tile label="Laser charge" value="unread" tone="off" /><Tile label="Fracture" value="unread" tone="off" /><Tile label="Operator" value={state?.operatorMode ?? 'unread'} /><p className="help">Mining laser charge and fracture are not in the Alpha 5 telemetry stream.</p></div>
+  if (id === 'salvage') return <div className="bridge-tiles"><Tile label="Scraper" value="unread" tone="off" /><Tile label="Operator" value={state?.operatorMode ?? 'unread'} /><p className="help">Salvage scraper telemetry is not in the Alpha 5 stream.</p></div>
+  if (id === 'cargo') return <div className="bridge-tiles"><Tile label="Cargo SCU" value="unread" tone="off" /><Tile label="Contract" value={state?.contract?.title ?? 'None tracked'} /><p className="help">Cargo SCU is not published by Game Telemetry.</p></div>
+  if (id === 'scanner') return <div className="bridge-tiles"><Tile label="Composition" value="unread" tone="off" /><Tile label="Scan mode" value={state?.operatorMode ?? 'unread'} /><p className="help">Scanner composition is not in the telemetry stream.</p></div>
+  if (id === 'threat') return <div className="bridge-tiles"><Tile label="Missile lock" value={state?.annunciators.some((light) => light.id === 'misl' && light.severity === 'warning') ? 'WARNING' : 'Clear'} /><Tile label="Countermeasures" value={state?.weapons ? String(state.weapons.countermeasures.reduce((sum, item) => sum + item.amount, 0)) : 'unread'} /></div>
+  if (id === 'reflex') return <div className="bridge-tiles"><Tile label="Reflex" value={reflexModeLabel(config.reflex?.mode ?? 'off')} /><Tile label="Medpen rule" value={config.reflex?.healthCritical.enabled ? 'Armed' : 'Off'} /></div>
+  if (id === 'oxygen') return <div className="bridge-tiles"><Tile label="Oxygen" value={state?.vitals?.oxygen.ratio !== null && state?.vitals?.oxygen.ratio !== undefined ? `${Math.round(state.vitals.oxygen.ratio * 100)}%` : 'unread'} /><Tile label="Health" value={state?.vitals?.health.ratio !== null && state?.vitals?.health.ratio !== undefined ? `${Math.round(state.vitals.health.ratio * 100)}%` : 'unread'} /></div>
+  if (id === 'loadout') return <p className="help">Inventory is not published by Game Telemetry.</p>
   return renderModule(id, state, actions, reducedMotion, config, save)
 }
 
