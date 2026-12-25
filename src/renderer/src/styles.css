@@ -633,6 +633,50 @@ html:has(body.overlay-body),
 .bridge-modes { flex-wrap: wrap; }
 .bridge-modes span { color: var(--muted); font-size: 11px; align-self: center; }
 .bridge-feed { display: grid; gap: 4px; }
+.command-deck, .compact-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.compact-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.command-deck button, .compact-board button { min-height: 32px; font-size: 11px; }
+.run-tracker { display: grid; gap: 6px; }
+.run-row { display: grid; grid-template-columns: 48px 28px 1fr 28px; gap: 6px; align-items: center; }
+.run-tracker textarea { min-height: 42px; resize: none; }
+.bridge-wedge-body .itinerary, .bridge-wedge-body .contract { font-size: 12px; line-height: 1.25; }
+.helmet-visor {
+  flex: 1;
+  min-height: 0;
+  margin: 6px;
+  padding: 14px 18px 10px;
+  display: grid;
+  grid-template-columns: 1.05fr 1.2fr 1.05fr;
+  grid-template-rows: 1fr auto;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--cyan) 10%, transparent), transparent 42%),
+    var(--bg);
+  box-shadow: inset 0 0 40px color-mix(in srgb, var(--cyan) 12%, transparent);
+}
+.helmet-visor.tactical { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--red) 70%, transparent), inset 0 0 40px color-mix(in srgb, var(--red) 12%, transparent); }
+.visor-col, .visor-center { min-width: 0; display: grid; gap: 10px; align-content: start; }
+.visor-gauge { border: 1px solid var(--line); padding: 10px 12px; }
+.visor-gauge span { color: var(--cyan); letter-spacing: 0.08em; font-size: 12px; }
+.visor-gauge b { display: block; font-size: 42px; line-height: 1; margin: 4px 0; }
+.visor-gauge i { display: block; height: 10px; background: var(--cyan); }
+.visor-gauge.warn b, .visor-gauge.warn i { color: var(--amber); background: var(--amber); }
+.visor-gauge.crit b, .visor-gauge.crit i { color: var(--red); background: var(--red); }
+.visor-metrics, .visor-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.visor-metric span { display: block; color: var(--muted); font-size: 11px; }
+.visor-metric b { font-size: 18px; }
+.visor-core { display: grid; justify-items: center; gap: 4px; }
+.visor-core canvas { width: 150px; height: 150px; }
+.visor-card { border: 1px solid var(--line); padding: 10px 12px; }
+.visor-card span { color: var(--cyan); font-size: 11px; letter-spacing: 0.08em; }
+.visor-card strong { display: block; font-size: 20px; margin: 4px 0; }
+.visor-reflex, .visor-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.visor-actions { grid-column: 1 / -1; }
+.visor-actions button, .visor-medpen { min-height: 44px; font-size: 16px; flex: 1; }
+.visor-medpen { width: 100%; margin-top: 8px; border-color: var(--red); }
+.visor-feed p { margin: 4px 0; font-size: 13px; }
 @media (min-aspect-ratio: 21/9) {
   .curated-bridge { grid-template-columns: 1.2fr 1fr 1.3fr 1fr 1.2fr; }
 }

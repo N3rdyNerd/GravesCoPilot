@@ -191,6 +191,11 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.9.3
+
+- On-Foot and FPS Combat now open a Helmet Visor HUD with large health and oxygen readouts, contract or medpen controls, and ground-only action buttons.
+- Each ship bridge mode has a short two-row switchboard. NAV gains a Netty quick-command deck, and Mining, Salvage, and Cargo get a local run tracker instead of empty telemetry boxes.
+
 ### 0.1.0-alpha.9.2
 
 - The Curated Bridge pulls the wing panels in around a larger Netty core, so the center of the cockpit is no longer a wide empty gap.

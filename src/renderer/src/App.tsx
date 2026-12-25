@@ -41,6 +41,9 @@ import { COMMAND_CATALOG } from '../../shared/copilot/commands'
 import type { BridgeModeId, LayoutMode, LearnedPhrase, ListenMode, ReflexSettings, SpeechEngineId, WhisperThreadPreset } from '../../shared/types'
 import { BRIDGE_MODES, deriveBridgeMode } from '../../shared/bridge'
 import { CuratedBridge } from './bridge/CuratedBridge'
+import { HelmetVisor } from './bridge/HelmetVisor'
+import { RunTracker } from './bridge/RunTracker'
+import { QUICK_COMMANDS, isGroundBridge, switchboardFor } from '../../shared/bridge'
 import { DockingPanel, FuelVitalsPanel, LocationPanel, QuantumPanel, Tile } from './bridge/BridgePanels'
 import type { UpdaterStatus } from '../../shared/updater'
 
@@ -400,6 +403,20 @@ export function App() {
           </div>}
           {(config.layoutMode ?? 'curated') === 'curated' ? (
             <div className="cockpit-stage">
+            {isGroundBridge(activeBridgeMode(config, state)) ? (
+              <HelmetVisor
+                mode={activeBridgeMode(config, state) as 'on-foot' | 'fps-combat'}
+                state={state}
+                voicePhase={mark.armed ? 'armed' : voicePhase}
+                keyphrase={config.keyphrase}
+                markArmed={mark.armed}
+                reflexMode={config.reflex?.mode ?? 'off'}
+                eventLog={eventLog}
+                onReflex={(mode) => void save({ reflex: { ...config.reflex, mode } })}
+                onTrigger={(action) => void window.graves.trigger(action)}
+                onCommand={(phrase) => void window.graves.command(phrase, 'typed')}
+              />
+            ) : (
             <CuratedBridge
               mode={activeBridgeMode(config, state)}
               voicePhase={mark.armed ? 'armed' : voicePhase}
@@ -408,8 +425,9 @@ export function App() {
               markLabel={mark.label}
               markRemainingMs={mark.remainingMs}
               reflexMode={config.reflex?.mode ?? 'off'}
-              renderPanel={(panelId) => renderBridgePanel(panelId, state, actions, reducedMotion, config, save, eventLog)}
+              renderPanel={(panelId) => renderBridgePanel(panelId, state, actions, reducedMotion, config, save, eventLog, activeBridgeMode(config, state))}
             />
+            )}
             </div>
           ) : (
           <div className="cockpit-stage">
@@ -1051,7 +1069,8 @@ function renderBridgePanel(
   reducedMotion: boolean,
   config: AppConfig,
   save: (patch: Partial<AppConfig>) => Promise<void>,
-  eventLog: EventLogEntry[]
+  eventLog: EventLogEntry[],
+  mode: BridgeModeId
 ) {
   if (id === 'voice-feed') {
     return <div className="bridge-feed">{(eventLog.slice(0, 6).length ? eventLog.slice(0, 6) : [{ at: Date.now(), kind: 'mic' as const, message: 'No voice events yet.' }]).map((entry, index) => <div key={`${entry.at}-${index}`}>{entry.message}</div>)}</div>
@@ -1059,6 +1078,35 @@ function renderBridgePanel(
   if (id === 'fuel') return <FuelVitalsPanel state={state} />
   if (id === 'quantum') return <QuantumPanel state={state} />
   if (id === 'location') return <LocationPanel state={state} />
+  if (id === 'command-deck') {
+    return (
+      <div className="command-deck">
+        {QUICK_COMMANDS.map((phrase) => (
+          <button key={phrase} onClick={() => void window.graves.command(phrase, 'typed')}>{phrase}</button>
+        ))}
+      </div>
+    )
+  }
+  if (id === 'run-mining') return <RunTracker kind="mining" />
+  if (id === 'run-salvage') return <RunTracker kind="salvage" />
+  if (id === 'run-cargo') return <RunTracker kind="cargo" />
+  if (id === 'actions') {
+    return (
+      <div className="switchboard compact-board">
+        {switchboardFor(mode).map((entry) => (
+          <button
+            key={entry.label}
+            onClick={() => {
+              if (entry.command) void window.graves.command(entry.command, 'typed')
+              else if (entry.action) void window.graves.trigger(entry.action)
+            }}
+          >
+            {entry.label}
+          </button>
+        ))}
+      </div>
+    )
+  }
   if (id === 'comms') return <p className="help">ATC and helmet comms are not published on the telemetry stream. Use the ship radio in-game.</p>
   if (id === 'docking') return <DockingPanel state={state} />
   if (id === 'mining') return <div className="bridge-tiles"><Tile label="Laser charge" value="unread" tone="off" /><Tile label="Fracture" value="unread" tone="off" /><Tile label="Operator" value={state?.operatorMode ?? 'unread'} /><p className="help">Mining laser charge and fracture are not in the Alpha 5 telemetry stream.</p></div>

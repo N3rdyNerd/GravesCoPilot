@@ -56,7 +56,7 @@ export const BRIDGE_MODES: BridgeMode[] = [
       left4: panel('location', 'Location / Env'),
       right1: panel('power', 'Nav Power'),
       right2: panel('docking', 'Docking / Landing'),
-      right3: panel('comms', 'Comms / ATC'),
+      right3: panel('command-deck', 'Netty Quick Commands'),
       right4: panel('voice-feed', 'Event / Voice Feed')
     }
   },
@@ -107,9 +107,9 @@ export const BRIDGE_MODES: BridgeMode[] = [
       topCenter: panel('hull', 'Hull'),
       topRight: panel('shields', 'Shield Faces'),
       bottom: panel('actions', 'Mining Switchboard'),
-      left1: panel('mining', 'Mining Laser / Fracture'),
-      left2: panel('cargo', 'Ore / Cargo Capacity'),
-      left3: panel('scanner', 'Scanner / Composition'),
+      left1: panel('run-mining', 'Mining Run Tracker'),
+      left2: panel('run-mining', 'Ore / Cargo Log'),
+      left3: panel('run-mining', 'Rock Notes'),
       left4: panel('contract', 'Contracts'),
       right1: panel('location', 'Location / Env'),
       right2: panel('fuel', 'Fuel'),
@@ -126,8 +126,8 @@ export const BRIDGE_MODES: BridgeMode[] = [
       topCenter: panel('hull', 'Hull'),
       topRight: panel('shields', 'Shield Faces'),
       bottom: panel('actions', 'Salvage Switchboard'),
-      left1: panel('salvage', 'Scraper / Disintegration'),
-      left2: panel('cargo', 'RMC / CM Buffer'),
+      left1: panel('run-salvage', 'Salvage Run Tracker'),
+      left2: panel('run-salvage', 'RMC / CM Log'),
       left3: panel('scanner', 'Scanner / Structural'),
       left4: panel('contract', 'Contracts'),
       right1: panel('itinerary', 'Itinerary'),
@@ -145,7 +145,7 @@ export const BRIDGE_MODES: BridgeMode[] = [
       topCenter: panel('hull', 'Hull'),
       topRight: panel('shields', 'Shield Faces'),
       bottom: panel('actions', 'Cargo & Docking Switchboard'),
-      left1: panel('cargo', 'Cargo Manifest / SCU'),
+      left1: panel('run-cargo', 'Cargo Run Tracker'),
       left2: panel('contract', 'Hauling Contracts'),
       left3: panel('itinerary', 'Route & Itinerary'),
       left4: panel('docking', 'Docking / ATC'),
@@ -224,4 +224,98 @@ export const BRIDGE_VOICE: Array<{ phrases: string[]; mode: BridgeModeId; action
 
 export function matchBridgeVoice(rest: string): (typeof BRIDGE_VOICE)[number] | null {
   return BRIDGE_VOICE.find((entry) => entry.phrases.includes(rest)) ?? null
+}
+
+export interface SwitchButton {
+  label: string
+  action?: string
+  command?: string
+  reflexCycle?: boolean
+}
+
+export const SHIP_SWITCHBOARDS: Record<Exclude<BridgeModeId, 'on-foot' | 'fps-combat'>, SwitchButton[]> = {
+  nav: [
+    { label: 'GEAR', action: 'v_toggle_landing_system' },
+    { label: 'DOORS', action: 'v_toggle_all_doors' },
+    { label: 'DOCKING', action: 'v_docking_request' },
+    { label: 'LIGHTS', action: 'v_lights' },
+    { label: 'STARMAP', action: 'mobiglas' },
+    { label: 'PING', action: 'v_radar_ping' }
+  ],
+  'scm-flight': [
+    { label: 'GEAR', action: 'v_toggle_landing_system' },
+    { label: 'VTOL', action: 'v_vtol_toggle' },
+    { label: 'LIGHTS', action: 'v_lights' },
+    { label: 'COUPLED', action: 'v_ifcs_vector_decoupling_toggle' },
+    { label: 'CRUISE', action: 'v_ifcs_cruise_control_toggle' },
+    { label: 'LIMITER', action: 'v_ifcs_speed_limiter_toggle' },
+    { label: 'DOORS', action: 'v_toggle_all_doors' },
+    { label: 'PING', action: 'v_radar_ping' }
+  ],
+  'scm-combat': [
+    { label: 'DECOY', action: 'v_weapon_countermeasure_burst' },
+    { label: 'NOISE', action: 'v_weapon_countermeasure_burst' },
+    { label: 'MAX SHLD', command: 'power to shields' },
+    { label: 'MAX WPN', command: 'power to weapons' },
+    { label: 'MAX ENG', command: 'power to engines' },
+    { label: 'BALANCE', command: 'balance power' },
+    { label: 'COUPLED', action: 'v_ifcs_vector_decoupling_toggle' },
+    { label: 'PING', action: 'v_radar_ping' }
+  ],
+  mining: [
+    { label: 'GEAR', action: 'v_toggle_landing_system' },
+    { label: 'LIGHTS', action: 'v_lights' },
+    { label: 'VTOL', action: 'v_vtol_toggle' },
+    { label: 'COUPLED', action: 'v_ifcs_vector_decoupling_toggle' },
+    { label: 'PING', action: 'v_radar_ping' },
+    { label: 'DOORS', action: 'v_toggle_all_doors' }
+  ],
+  salvage: [
+    { label: 'GEAR', action: 'v_toggle_landing_system' },
+    { label: 'LIGHTS', action: 'v_lights' },
+    { label: 'VTOL', action: 'v_vtol_toggle' },
+    { label: 'COUPLED', action: 'v_ifcs_vector_decoupling_toggle' },
+    { label: 'PING', action: 'v_radar_ping' },
+    { label: 'DOORS', action: 'v_toggle_all_doors' }
+  ],
+  cargo: [
+    { label: 'GEAR', action: 'v_toggle_landing_system' },
+    { label: 'DOORS', action: 'v_toggle_all_doors' },
+    { label: 'LOCKS', action: 'v_toggle_all_doorlocks' },
+    { label: 'DOCKING', action: 'v_docking_request' },
+    { label: 'LIGHTS', action: 'v_lights' },
+    { label: 'VTOL', action: 'v_vtol_toggle' },
+    { label: 'STARMAP', action: 'mobiglas' },
+    { label: 'PING', action: 'v_radar_ping' }
+  ]
+}
+
+export const GROUND_SWITCHBOARDS: Record<'on-foot' | 'fps-combat', SwitchButton[]> = {
+  'on-foot': [
+    { label: 'MEDPEN', action: 'v_medpen' },
+    { label: 'FLASHLIGHT', action: 'v_flashlight' },
+    { label: 'HELMET', action: 'v_helmet_toggle' },
+    { label: 'MOBIGLAS', action: 'mobiglas' },
+    { label: 'STARMAP', action: 'mobiglas' },
+    { label: 'PING', action: 'v_radar_ping' }
+  ],
+  'fps-combat': [
+    { label: 'MEDPEN', action: 'v_medpen' },
+    { label: 'FLASHLIGHT', action: 'v_flashlight' },
+    { label: 'HELMET', action: 'v_helmet_toggle' },
+    { label: 'STARMAP', action: 'mobiglas' },
+    { label: 'MOBIGLAS', action: 'mobiglas' },
+    { label: 'REFLEX', reflexCycle: true }
+  ]
+}
+
+export const QUICK_COMMANDS = ['Shield Status', 'Landing Gear', 'Quantum Ready', 'Balance Power', 'Max Shields', 'On My Mark']
+
+export function switchboardFor(mode: BridgeModeId): SwitchButton[] {
+  if (mode === 'on-foot' || mode === 'fps-combat') return GROUND_SWITCHBOARDS[mode]
+  return SHIP_SWITCHBOARDS[mode]
+}
+
+export function isGroundBridge(mode: BridgeModeId): boolean {
+  return mode === 'on-foot' || mode === 'fps-combat'
 }
