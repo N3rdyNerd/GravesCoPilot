@@ -1,8 +1,27 @@
-export const NETTY_WAKE_ALIASES = ['netty', 'neddy', 'natty', 'netti', 'netie', 'at eight', 'that eight', 'net e'] as const
+export const NETTY_WAKE_ALIASES = [
+  'netty',
+  'nettie',
+  'neddy',
+  'neddie',
+  'natty',
+  'netti',
+  'netie',
+  'neti',
+  'nettys',
+  'netties',
+  'nettis',
+  "netty's",
+  "nettie's",
+  "netti's",
+  'at eight',
+  'that eight',
+  'net e'
+] as const
 
 function normalizeWake(text: string): string {
   return text
     .toLowerCase()
+    .replace(/['’]/g, '')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

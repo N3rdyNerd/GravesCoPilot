@@ -191,6 +191,11 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.8.3
+
+- Local Whisper now runs in a background process with a capped thread count, so transcription no longer spikes every CPU core or hitches the Windows cursor.
+- When the wake word is Netty, Whisper spellings such as “Nettie” are accepted, including a comma right after the name.
+
 ### 0.1.0-alpha.8.2
 
 - Local Whisper no longer sends `task` or `language` to the English-only `whisper-tiny.en` model, so Test Whisper and live listening can transcribe instead of failing immediately.

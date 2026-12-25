@@ -1,83 +1,81 @@
 import { join } from 'node:path'
-import { app } from 'electron'
-import { WHISPER_PROMPT, whisperModelName, whisperTranscribeOptions } from '../shared/speech-engine'
-import { resampleMono } from '../shared/vad'
+import { app, utilityProcess, type UtilityProcess } from 'electron'
+import type { WhisperStatus } from '../shared/whisper-runtime'
 
-export interface WhisperStatus {
-  ready: boolean
-  downloading: boolean
-  progress: number
-  message: string
-}
+export type { WhisperStatus }
 
-type Transcriber = ((audio: Float32Array, options?: Record<string, unknown>) => Promise<{ text?: string } | Array<{ text?: string }>>) & {
-  tokenizer?: { get_prompt_ids?: (text: string) => unknown }
-  processor?: { get_prompt_ids?: (text: string) => unknown }
+interface Pending {
+  resolve: (value: string | void) => void
+  reject: (error: Error) => void
 }
 
 export class WhisperEngine {
-  private transcriber: Transcriber | null = null
-  private loading: Promise<void> | null = null
   status: WhisperStatus = { ready: false, downloading: false, progress: 0, message: 'Whisper model not loaded.' }
+  private child: UtilityProcess | null = null
+  private nextId = 1
+  private readonly pending = new Map<number, Pending>()
+  private onProgress: ((status: WhisperStatus) => void) | null = null
 
   modelDir(): string {
     return join(app.getPath('userData'), 'models')
   }
 
   async ensure(onProgress?: (status: WhisperStatus) => void): Promise<WhisperStatus> {
-    if (this.transcriber) return this.status
-    if (this.loading) {
-      await this.loading
-      return this.status
-    }
-    this.loading = this.load(onProgress)
-    try {
-      await this.loading
-    } finally {
-      this.loading = null
-    }
+    this.onProgress = onProgress ?? this.onProgress
+    if (this.status.ready) return this.status
+    await this.request('ensure')
     return this.status
   }
 
   async transcribe(samples: Float32Array, sampleRate: number): Promise<string> {
-    if (!this.transcriber) throw new Error('Whisper model is not ready.')
-    const audio = resampleMono(samples, sampleRate, 16000)
-    const promptIds =
-      this.transcriber.processor?.get_prompt_ids?.(WHISPER_PROMPT) ??
-      this.transcriber.tokenizer?.get_prompt_ids?.(WHISPER_PROMPT)
-    const output = await this.transcriber(audio, whisperTranscribeOptions(whisperModelName(), promptIds))
-    const text = Array.isArray(output) ? output[0]?.text : output.text
-    return (text ?? '').trim()
+    if (!this.status.ready) throw new Error('Whisper model is not ready.')
+    const text = await this.request('transcribe', { samples, sampleRate })
+    return typeof text === 'string' ? text : ''
   }
 
-  private async load(onProgress?: (status: WhisperStatus) => void): Promise<void> {
-    this.status = { ready: false, downloading: true, progress: 0, message: 'Downloading Whisper model…' }
-    onProgress?.(this.status)
-    try {
-      const transformers = await import('@huggingface/transformers')
-      transformers.env.cacheDir = this.modelDir()
-      transformers.env.allowLocalModels = true
-      transformers.env.allowRemoteModels = true
-      const transcriber = await transformers.pipeline('automatic-speech-recognition', whisperModelName(), {
-        progress_callback: (event: { status?: string; progress?: number; file?: string }) => {
-          const progress = typeof event.progress === 'number' ? Math.max(0, Math.min(100, event.progress)) : this.status.progress
-          this.status = {
-            ready: false,
-            downloading: true,
-            progress,
-            message: event.file ? `Downloading ${event.file}` : 'Downloading Whisper model…'
-          }
-          onProgress?.(this.status)
-        }
-      })
-      this.transcriber = transcriber as unknown as Transcriber
-      this.status = { ready: true, downloading: false, progress: 100, message: 'Local Whisper ready.' }
-      onProgress?.(this.status)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      this.status = { ready: false, downloading: false, progress: 0, message: `Whisper failed to load: ${message}` }
-      onProgress?.(this.status)
-      throw error
-    }
+  stop(): void {
+    this.child?.postMessage({ type: 'shutdown' })
+    this.child?.kill()
+    this.child = null
+    for (const pending of this.pending.values()) pending.reject(new Error('Whisper worker stopped.'))
+    this.pending.clear()
+  }
+
+  private start(): UtilityProcess {
+    if (this.child) return this.child
+    const child = utilityProcess.fork(join(__dirname, 'whisper-worker.js'), [], {
+      serviceName: 'orbit-whisper',
+      stdio: 'pipe'
+    })
+    child.on('message', (message: { id?: number; type: string; text?: string; message?: string; status?: WhisperStatus }) => {
+      if (message.status) {
+        this.status = message.status
+        this.onProgress?.(this.status)
+      }
+      if (typeof message.id !== 'number') return
+      const pending = this.pending.get(message.id)
+      if (!pending) return
+      this.pending.delete(message.id)
+      if (message.type === 'error') pending.reject(new Error(message.message ?? 'Whisper worker error'))
+      else pending.resolve(message.text)
+    })
+    child.on('exit', () => {
+      this.child = null
+      this.status = { ...this.status, ready: false, downloading: false, message: 'Whisper worker stopped.' }
+      for (const pending of this.pending.values()) pending.reject(new Error('Whisper worker stopped.'))
+      this.pending.clear()
+    })
+    this.child = child
+    return child
+  }
+
+  private request(type: 'ensure' | 'transcribe', payload: { samples?: Float32Array; sampleRate?: number } = {}): Promise<string | void> {
+    const child = this.start()
+    const id = this.nextId
+    this.nextId += 1
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject })
+      child.postMessage({ id, type, modelDir: this.modelDir(), ...payload })
+    })
   }
 }

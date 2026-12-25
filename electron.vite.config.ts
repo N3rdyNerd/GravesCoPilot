@@ -9,6 +9,14 @@ export default defineConfig({
       alias: {
         '@shared': resolve('src/shared')
       }
+    },
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/main/index.ts'),
+          'whisper-worker': resolve('src/main/whisper-worker.ts')
+        }
+      }
     }
   },
   preload: {

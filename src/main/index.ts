@@ -418,11 +418,13 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   speech.stop()
+  whisper.stop()
 })
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
   speech.stop()
+  whisper.stop()
   broadcast('voice:whisper-listen', false)
   telemetry.stop()
 })
