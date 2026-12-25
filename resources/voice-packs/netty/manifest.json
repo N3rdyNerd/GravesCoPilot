@@ -1,0 +1,1325 @@
+{
+  "packId": "netty-default",
+  "name": "Netty (Built-in Default AI)",
+  "voiceId": "XJNJCjYk4DXF6oKYSkxe",
+  "modelId": "eleven_v4",
+  "version": "1.0.0",
+  "slots": {
+    "startup_greeting": [
+      {
+        "file": "audio/startup_greeting/startup_greeting_01.mp3",
+        "text": "Netty online. All ship and suit links synced. Try not to scratch the hull today, boss."
+      },
+      {
+        "file": "audio/startup_greeting/startup_greeting_02.mp3",
+        "text": "Systems nominal. Neural link active. Where are we getting into trouble?"
+      },
+      {
+        "file": "audio/startup_greeting/startup_greeting_03.mp3",
+        "text": "Netty here. Telemetry locked. Ready when you are, boss."
+      }
+    ],
+    "power_on": [
+      {
+        "file": "audio/power_on/power_on_01.mp3",
+        "text": "Reactor online. Thrusters warm. Ship is yours, boss."
+      },
+      {
+        "file": "audio/power_on/power_on_02.mp3",
+        "text": "Powering up all systems. Green across the board."
+      },
+      {
+        "file": "audio/power_on/power_on_03.mp3",
+        "text": "Flight ready. Try to leave the hangar in one piece."
+      },
+      {
+        "file": "audio/power_on/power_on_04.mp3",
+        "text": "Power online."
+      }
+    ],
+    "power_off": [
+      {
+        "file": "audio/power_off/power_off_01.mp3",
+        "text": "Shutting down ship systems. Enjoy the quiet, boss."
+      },
+      {
+        "file": "audio/power_off/power_off_02.mp3",
+        "text": "Powering down. I'll stay in your helmet if you need me."
+      },
+      {
+        "file": "audio/power_off/power_off_03.mp3",
+        "text": "And... dark. Ship is asleep."
+      },
+      {
+        "file": "audio/power_off/power_off_04.mp3",
+        "text": "Power off."
+      }
+    ],
+    "engines_toggle": [
+      {
+        "file": "audio/engines_toggle/engines_toggle_01.mp3",
+        "text": "Thrusters toggled, boss."
+      },
+      {
+        "file": "audio/engines_toggle/engines_toggle_02.mp3",
+        "text": "Main engines cycled. And... done."
+      },
+      {
+        "file": "audio/engines_toggle/engines_toggle_03.mp3",
+        "text": "Engines switched."
+      }
+    ],
+    "shields_toggle": [
+      {
+        "file": "audio/shields_toggle/shields_toggle_01.mp3",
+        "text": "Shield generators cycled."
+      },
+      {
+        "file": "audio/shields_toggle/shields_toggle_02.mp3",
+        "text": "Shields toggled, boss. Hope you meant to do that."
+      },
+      {
+        "file": "audio/shields_toggle/shields_toggle_03.mp3",
+        "text": "Shields switched."
+      }
+    ],
+    "weapons_toggle": [
+      {
+        "file": "audio/weapons_toggle/weapons_toggle_01.mp3",
+        "text": "Weapon capacitors toggled."
+      },
+      {
+        "file": "audio/weapons_toggle/weapons_toggle_02.mp3",
+        "text": "Armaments cycled, boss."
+      },
+      {
+        "file": "audio/weapons_toggle/weapons_toggle_03.mp3",
+        "text": "Weapons switched."
+      }
+    ],
+    "gear_up": [
+      {
+        "file": "audio/gear_up/gear_up_01.mp3",
+        "text": "Gear up, boss."
+      },
+      {
+        "file": "audio/gear_up/gear_up_02.mp3",
+        "text": "Landing gear retracted. And... done."
+      },
+      {
+        "file": "audio/gear_up/gear_up_03.mp3",
+        "text": "Gear stowed. Clean hull, clear skies."
+      },
+      {
+        "file": "audio/gear_up/gear_up_04.mp3",
+        "text": "Gear up."
+      }
+    ],
+    "gear_down": [
+      {
+        "file": "audio/gear_down/gear_down_01.mp3",
+        "text": "Gear down, boss. Let's make this a smooth one."
+      },
+      {
+        "file": "audio/gear_down/gear_down_02.mp3",
+        "text": "Dropping landing gear. Pads locked and ready."
+      },
+      {
+        "file": "audio/gear_down/gear_down_03.mp3",
+        "text": "Gear deployed. Try not to bounce it this time."
+      },
+      {
+        "file": "audio/gear_down/gear_down_04.mp3",
+        "text": "Gear down."
+      }
+    ],
+    "vtol_toggle": [
+      {
+        "file": "audio/vtol_toggle/vtol_toggle_01.mp3",
+        "text": "VTOL thrusters rotated, boss."
+      },
+      {
+        "file": "audio/vtol_toggle/vtol_toggle_02.mp3",
+        "text": "Switching vertical lift profile. And... done."
+      },
+      {
+        "file": "audio/vtol_toggle/vtol_toggle_03.mp3",
+        "text": "VTOL toggled."
+      }
+    ],
+    "decoupled_toggle": [
+      {
+        "file": "audio/decoupled_toggle/decoupled_toggle_01.mp3",
+        "text": "Flight coupling toggled. Newton is in the driver's seat now, boss."
+      },
+      {
+        "file": "audio/decoupled_toggle/decoupled_toggle_02.mp3",
+        "text": "Switching coupled state. Watch your drift."
+      },
+      {
+        "file": "audio/decoupled_toggle/decoupled_toggle_03.mp3",
+        "text": "Coupling toggled."
+      }
+    ],
+    "cruise_toggle": [
+      {
+        "file": "audio/cruise_toggle/cruise_toggle_01.mp3",
+        "text": "Cruise control toggled. Don't fall asleep on me, boss."
+      },
+      {
+        "file": "audio/cruise_toggle/cruise_toggle_02.mp3",
+        "text": "Throttle hold updated."
+      },
+      {
+        "file": "audio/cruise_toggle/cruise_toggle_03.mp3",
+        "text": "Cruise toggled."
+      }
+    ],
+    "speed_limiter": [
+      {
+        "file": "audio/speed_limiter/speed_limiter_01.mp3",
+        "text": "Speed limiter adjusted, boss."
+      },
+      {
+        "file": "audio/speed_limiter/speed_limiter_02.mp3",
+        "text": "Throttle cap updated. Try not to pancake into a station."
+      },
+      {
+        "file": "audio/speed_limiter/speed_limiter_03.mp3",
+        "text": "Speed limit set."
+      }
+    ],
+    "match_target_speed": [
+      {
+        "file": "audio/match_target_speed/match_target_speed_01.mp3",
+        "text": "Matching target velocity."
+      },
+      {
+        "file": "audio/match_target_speed/match_target_speed_02.mp3",
+        "text": "Synced to their speed, boss. Right on their tail."
+      },
+      {
+        "file": "audio/match_target_speed/match_target_speed_03.mp3",
+        "text": "Speed matched."
+      }
+    ],
+    "gimbal_mode": [
+      {
+        "file": "audio/gimbal_mode/gimbal_mode_01.mp3",
+        "text": "Cycling gimbal assist."
+      },
+      {
+        "file": "audio/gimbal_mode/gimbal_mode_02.mp3",
+        "text": "Gimbal mode switched, boss."
+      },
+      {
+        "file": "audio/gimbal_mode/gimbal_mode_03.mp3",
+        "text": "Gimbals updated."
+      }
+    ],
+    "docking_request": [
+      {
+        "file": "audio/docking_request/docking_request_01.mp3",
+        "text": "Hailing traffic control. Waiting on a pad assignment."
+      },
+      {
+        "file": "audio/docking_request/docking_request_02.mp3",
+        "text": "Landing request sent. Let's see how long ATC takes today."
+      },
+      {
+        "file": "audio/docking_request/docking_request_03.mp3",
+        "text": "Pinged the tower, boss."
+      },
+      {
+        "file": "audio/docking_request/docking_request_04.mp3",
+        "text": "Requesting clearance."
+      }
+    ],
+    "doors_toggle": [
+      {
+        "file": "audio/doors_toggle/doors_toggle_01.mp3",
+        "text": "Cycling exterior doors."
+      },
+      {
+        "file": "audio/doors_toggle/doors_toggle_02.mp3",
+        "text": "Ramp moving. Watch your step, boss."
+      },
+      {
+        "file": "audio/doors_toggle/doors_toggle_03.mp3",
+        "text": "Exterior access toggled. And... done."
+      },
+      {
+        "file": "audio/doors_toggle/doors_toggle_04.mp3",
+        "text": "Doors cycled."
+      }
+    ],
+    "ship_lock": [
+      {
+        "file": "audio/ship_lock/ship_lock_01.mp3",
+        "text": "Exterior locks toggled. Nobody's sneaking aboard on my watch."
+      },
+      {
+        "file": "audio/ship_lock/ship_lock_02.mp3",
+        "text": "Ship security updated, boss."
+      },
+      {
+        "file": "audio/ship_lock/ship_lock_03.mp3",
+        "text": "Locks toggled."
+      }
+    ],
+    "lights_toggle": [
+      {
+        "file": "audio/lights_toggle/lights_toggle_01.mp3",
+        "text": "Exterior lights toggled."
+      },
+      {
+        "file": "audio/lights_toggle/lights_toggle_02.mp3",
+        "text": "Headlights adjusted, boss."
+      },
+      {
+        "file": "audio/lights_toggle/lights_toggle_03.mp3",
+        "text": "Lights switched."
+      }
+    ],
+    "radar_ping": [
+      {
+        "file": "audio/radar_ping/radar_ping_01.mp3",
+        "text": "Pinging local space. Let's see who's hiding out there."
+      },
+      {
+        "file": "audio/radar_ping/radar_ping_02.mp3",
+        "text": "Radar pulse out."
+      },
+      {
+        "file": "audio/radar_ping/radar_ping_03.mp3",
+        "text": "Pinging."
+      }
+    ],
+    "scan_target": [
+      {
+        "file": "audio/scan_target/scan_target_01.mp3",
+        "text": "Scanning target manifest and components."
+      },
+      {
+        "file": "audio/scan_target/scan_target_02.mp3",
+        "text": "Running a deep scan. Hold them steady, boss."
+      },
+      {
+        "file": "audio/scan_target/scan_target_03.mp3",
+        "text": "Scanning."
+      }
+    ],
+    "mode_utility": [
+      {
+        "file": "audio/mode_utility/mode_utility_01.mp3",
+        "text": "Utility array online. Ready to make some credits, boss."
+      },
+      {
+        "file": "audio/mode_utility/mode_utility_02.mp3",
+        "text": "Switching to industrial systems. Steady hands."
+      },
+      {
+        "file": "audio/mode_utility/mode_utility_03.mp3",
+        "text": "Utility mode active."
+      }
+    ],
+    "eject_warning": [
+      {
+        "file": "audio/eject_warning/eject_warning_01.mp3",
+        "text": "Ejecting! See you in orbit, boss!"
+      },
+      {
+        "file": "audio/eject_warning/eject_warning_02.mp3",
+        "text": "Punching out! Try to aim away from the debris."
+      },
+      {
+        "file": "audio/eject_warning/eject_warning_03.mp3",
+        "text": "Ejecting now."
+      }
+    ],
+    "self_destruct": [
+      {
+        "file": "audio/self_destruct/self_destruct_01.mp3",
+        "text": "Self-destruct sequence armed. I really hope you backed me up, boss."
+      },
+      {
+        "file": "audio/self_destruct/self_destruct_02.mp3",
+        "text": "Overloading the reactor. You might want to leave the ship now."
+      },
+      {
+        "file": "audio/self_destruct/self_destruct_03.mp3",
+        "text": "Self-destruct active."
+      }
+    ],
+    "mode_combat": [
+      {
+        "file": "audio/mode_combat/mode_combat_01.mp3",
+        "text": "Guns are hot, power balanced, go get 'em, boss."
+      },
+      {
+        "file": "audio/mode_combat/mode_combat_02.mp3",
+        "text": "Guns hot. Don't get us killed. I like this alive thing."
+      },
+      {
+        "file": "audio/mode_combat/mode_combat_03.mp3",
+        "text": "Combat mode active. Weapons live, shields up. Let's work."
+      },
+      {
+        "file": "audio/mode_combat/mode_combat_04.mp3",
+        "text": "Done, guns hot."
+      }
+    ],
+    "mode_stealth": [
+      {
+        "file": "audio/mode_stealth/mode_stealth_01.mp3",
+        "text": "Running silent. Dropping emissions to minimum."
+      },
+      {
+        "file": "audio/mode_stealth/mode_stealth_02.mp3",
+        "text": "Stealth profile engaged. Let's see if they're paying attention."
+      },
+      {
+        "file": "audio/mode_stealth/mode_stealth_03.mp3",
+        "text": "Going quiet, boss. Signatures minimized."
+      },
+      {
+        "file": "audio/mode_stealth/mode_stealth_04.mp3",
+        "text": "Stealth active."
+      }
+    ],
+    "mode_missile": [
+      {
+        "file": "audio/mode_missile/mode_missile_01.mp3",
+        "text": "Missile operator mode active. Pick a lucky winner, boss."
+      },
+      {
+        "file": "audio/mode_missile/mode_missile_02.mp3",
+        "text": "Ordnance armed and ready to lock."
+      },
+      {
+        "file": "audio/mode_missile/mode_missile_03.mp3",
+        "text": "Missiles hot."
+      }
+    ],
+    "fire_missiles": [
+      {
+        "file": "audio/fire_missiles/fire_missiles_01.mp3",
+        "text": "Fox away. Watch the fireworks, boss."
+      },
+      {
+        "file": "audio/fire_missiles/fire_missiles_02.mp3",
+        "text": "Missiles out."
+      },
+      {
+        "file": "audio/fire_missiles/fire_missiles_03.mp3",
+        "text": "Away."
+      }
+    ],
+    "target_nearest_hostile": [
+      {
+        "file": "audio/target_nearest_hostile/target_nearest_hostile_01.mp3",
+        "text": "Locking nearest hostile. Right in front of our problem, boss."
+      },
+      {
+        "file": "audio/target_nearest_hostile/target_nearest_hostile_02.mp3",
+        "text": "Closest threat targeted."
+      },
+      {
+        "file": "audio/target_nearest_hostile/target_nearest_hostile_03.mp3",
+        "text": "Hostile locked."
+      }
+    ],
+    "target_reticle": [
+      {
+        "file": "audio/target_reticle/target_reticle_01.mp3",
+        "text": "Target acquired."
+      },
+      {
+        "file": "audio/target_reticle/target_reticle_02.mp3",
+        "text": "Locked on your nose, boss."
+      },
+      {
+        "file": "audio/target_reticle/target_reticle_03.mp3",
+        "text": "Locked."
+      }
+    ],
+    "target_cycle": [
+      {
+        "file": "audio/target_cycle/target_cycle_01.mp3",
+        "text": "Cycling targets."
+      },
+      {
+        "file": "audio/target_cycle/target_cycle_02.mp3",
+        "text": "Next bogey up, boss."
+      },
+      {
+        "file": "audio/target_cycle/target_cycle_03.mp3",
+        "text": "Switched target."
+      }
+    ],
+    "target_pin": [
+      {
+        "file": "audio/target_pin/target_pin_01.mp3",
+        "text": "Target pinned to HUD. I won't lose them."
+      },
+      {
+        "file": "audio/target_pin/target_pin_02.mp3",
+        "text": "Pinned, boss."
+      }
+    ],
+    "power_shields": [
+      {
+        "file": "audio/power_shields/power_shields_01.mp3",
+        "text": "Routing power to shields. Good call, boss."
+      },
+      {
+        "file": "audio/power_shields/power_shields_02.mp3",
+        "text": "Shield allocation boosted. Holding the line."
+      },
+      {
+        "file": "audio/power_shields/power_shields_03.mp3",
+        "text": "Diverting power to shields. And... done."
+      },
+      {
+        "file": "audio/power_shields/power_shields_04.mp3",
+        "text": "Power to shields."
+      }
+    ],
+    "power_weapons": [
+      {
+        "file": "audio/power_weapons/power_weapons_01.mp3",
+        "text": "Power to weapons. Make every shot count, boss."
+      },
+      {
+        "file": "audio/power_weapons/power_weapons_02.mp3",
+        "text": "Capacitors overcharged. Weapons have priority."
+      },
+      {
+        "file": "audio/power_weapons/power_weapons_03.mp3",
+        "text": "Routing juice to the guns. Let 'em have it."
+      },
+      {
+        "file": "audio/power_weapons/power_weapons_04.mp3",
+        "text": "Power to weapons."
+      }
+    ],
+    "power_engines": [
+      {
+        "file": "audio/power_engines/power_engines_01.mp3",
+        "text": "Routing power to engines. Punch it, boss."
+      },
+      {
+        "file": "audio/power_engines/power_engines_02.mp3",
+        "text": "Thrusters topped off. Ready to move."
+      },
+      {
+        "file": "audio/power_engines/power_engines_03.mp3",
+        "text": "Engine power maximized. Try not to black out."
+      },
+      {
+        "file": "audio/power_engines/power_engines_04.mp3",
+        "text": "Power to engines."
+      }
+    ],
+    "power_reset": [
+      {
+        "file": "audio/power_reset/power_reset_01.mp3",
+        "text": "Power distribution balanced."
+      },
+      {
+        "file": "audio/power_reset/power_reset_02.mp3",
+        "text": "Resetting power triangle to nominal."
+      },
+      {
+        "file": "audio/power_reset/power_reset_03.mp3",
+        "text": "Systems balanced. Back to baseline, boss."
+      },
+      {
+        "file": "audio/power_reset/power_reset_04.mp3",
+        "text": "Power balanced."
+      }
+    ],
+    "shield_focus_front": [
+      {
+        "file": "audio/shield_focus_front/shield_focus_front_01.mp3",
+        "text": "Reinforcing forward shields."
+      },
+      {
+        "file": "audio/shield_focus_front/shield_focus_front_02.mp3",
+        "text": "Front face hardened, boss. Keep your nose on them."
+      },
+      {
+        "file": "audio/shield_focus_front/shield_focus_front_03.mp3",
+        "text": "Front shields boosted."
+      }
+    ],
+    "shield_focus_rear": [
+      {
+        "file": "audio/shield_focus_rear/shield_focus_rear_01.mp3",
+        "text": "Shifting shields aft. Covering our tail, boss."
+      },
+      {
+        "file": "audio/shield_focus_rear/shield_focus_rear_02.mp3",
+        "text": "Rear shields reinforced."
+      },
+      {
+        "file": "audio/shield_focus_rear/shield_focus_rear_03.mp3",
+        "text": "Aft shields boosted."
+      }
+    ],
+    "shield_reset": [
+      {
+        "file": "audio/shield_reset/shield_reset_01.mp3",
+        "text": "Shield faces equalized."
+      },
+      {
+        "file": "audio/shield_reset/shield_reset_02.mp3",
+        "text": "Shields balanced, boss."
+      }
+    ],
+    "countermeasures": [
+      {
+        "file": "audio/countermeasures/countermeasures_01.mp3",
+        "text": "Deploying countermeasures."
+      },
+      {
+        "file": "audio/countermeasures/countermeasures_02.mp3",
+        "text": "Decoys out. Break hard, boss."
+      },
+      {
+        "file": "audio/countermeasures/countermeasures_03.mp3",
+        "text": "Flares away."
+      }
+    ],
+    "quantum_spool": [
+      {
+        "file": "audio/quantum_spool/quantum_spool_01.mp3",
+        "text": "Quantum drive spooling. Calibrating trajectory."
+      },
+      {
+        "file": "audio/quantum_spool/quantum_spool_02.mp3",
+        "text": "Spooling quantum. Give me a second to line up the math."
+      },
+      {
+        "file": "audio/quantum_spool/quantum_spool_03.mp3",
+        "text": "Navigation mode active. Drive is charging, boss."
+      },
+      {
+        "file": "audio/quantum_spool/quantum_spool_04.mp3",
+        "text": "Spooling."
+      }
+    ],
+    "quantum_engaged": [
+      {
+        "file": "audio/quantum_engaged/quantum_engaged_01.mp3",
+        "text": "Quantum engaged. Sit back, boss."
+      },
+      {
+        "file": "audio/quantum_engaged/quantum_engaged_02.mp3",
+        "text": "Jumping now. I'll wake you if anything tries to pull us out."
+      },
+      {
+        "file": "audio/quantum_engaged/quantum_engaged_03.mp3",
+        "text": "In the tunnel. Smooth sailing from here."
+      },
+      {
+        "file": "audio/quantum_engaged/quantum_engaged_04.mp3",
+        "text": "Jumping."
+      }
+    ],
+    "quantum_eta_long": [
+      {
+        "file": "audio/quantum_eta_long/quantum_eta_long_01.mp3",
+        "text": "Long haul ahead, boss. Over five minutes in the tunnel—good time to stretch."
+      },
+      {
+        "file": "audio/quantum_eta_long/quantum_eta_long_02.mp3",
+        "text": "Settle in. This jump's going to take a few minutes."
+      }
+    ],
+    "quantum_eta_5m": [
+      {
+        "file": "audio/quantum_eta_5m/quantum_eta_5m_01.mp3",
+        "text": "Five minutes to destination, boss."
+      },
+      {
+        "file": "audio/quantum_eta_5m/quantum_eta_5m_02.mp3",
+        "text": "Five minutes out."
+      }
+    ],
+    "quantum_eta_3m": [
+      {
+        "file": "audio/quantum_eta_3m/quantum_eta_3m_01.mp3",
+        "text": "Three minutes to drop."
+      },
+      {
+        "file": "audio/quantum_eta_3m/quantum_eta_3m_02.mp3",
+        "text": "Three minutes out, boss."
+      }
+    ],
+    "quantum_eta_2m": [
+      {
+        "file": "audio/quantum_eta_2m/quantum_eta_2m_01.mp3",
+        "text": "Two minutes to exit."
+      },
+      {
+        "file": "audio/quantum_eta_2m/quantum_eta_2m_02.mp3",
+        "text": "Two minutes out."
+      }
+    ],
+    "quantum_eta_1m": [
+      {
+        "file": "audio/quantum_eta_1m/quantum_eta_1m_01.mp3",
+        "text": "One minute to drop, boss. Hands near the stick."
+      },
+      {
+        "file": "audio/quantum_eta_1m/quantum_eta_1m_02.mp3",
+        "text": "Sixty seconds out."
+      }
+    ],
+    "quantum_eta_30s": [
+      {
+        "file": "audio/quantum_eta_30s/quantum_eta_30s_01.mp3",
+        "text": "Thirty seconds to exit."
+      },
+      {
+        "file": "audio/quantum_eta_30s/quantum_eta_30s_02.mp3",
+        "text": "Half a minute out, boss."
+      }
+    ],
+    "quantum_eta_10s": [
+      {
+        "file": "audio/quantum_eta_10s/quantum_eta_10s_01.mp3",
+        "text": "Ten seconds. Brace for drop."
+      },
+      {
+        "file": "audio/quantum_eta_10s/quantum_eta_10s_02.mp3",
+        "text": "Ten seconds out."
+      }
+    ],
+    "quantum_arrived": [
+      {
+        "file": "audio/quantum_arrived/quantum_arrived_01.mp3",
+        "text": "We're here, boss. Dropping out of quantum."
+      },
+      {
+        "file": "audio/quantum_arrived/quantum_arrived_02.mp3",
+        "text": "Destination reached. Sensors scanning local space."
+      },
+      {
+        "file": "audio/quantum_arrived/quantum_arrived_03.mp3",
+        "text": "Out of quantum. Still in one piece—mostly."
+      },
+      {
+        "file": "audio/quantum_arrived/quantum_arrived_04.mp3",
+        "text": "Arrived."
+      }
+    ],
+    "quantum_interdicted": [
+      {
+        "file": "audio/quantum_interdicted/quantum_interdicted_01.mp3",
+        "text": "Quantum snare! Somebody just yanked us out of the tunnel, boss!"
+      },
+      {
+        "file": "audio/quantum_interdicted/quantum_interdicted_02.mp3",
+        "text": "Interdiction detected! Weapons hot—we've got company!"
+      }
+    ],
+    "mark_armed": [
+      {
+        "file": "audio/mark_armed/mark_armed_01.mp3",
+        "text": "Armed and waiting for your mark, boss."
+      },
+      {
+        "file": "audio/mark_armed/mark_armed_02.mp3",
+        "text": "Standing by. Just say the word."
+      },
+      {
+        "file": "audio/mark_armed/mark_armed_03.mp3",
+        "text": "Locked and ready. Call it when you want it."
+      },
+      {
+        "file": "audio/mark_armed/mark_armed_04.mp3",
+        "text": "Standing by."
+      }
+    ],
+    "mark_executed": [
+      {
+        "file": "audio/mark_executed/mark_executed_01.mp3",
+        "text": "Executing."
+      },
+      {
+        "file": "audio/mark_executed/mark_executed_02.mp3",
+        "text": "Mark confirmed. Go."
+      },
+      {
+        "file": "audio/mark_executed/mark_executed_03.mp3",
+        "text": "Done, boss."
+      }
+    ],
+    "mark_canceled": [
+      {
+        "file": "audio/mark_canceled/mark_canceled_01.mp3",
+        "text": "Standing down. Action cleared."
+      },
+      {
+        "file": "audio/mark_canceled/mark_canceled_02.mp3",
+        "text": "Mark canceled, boss. Back to normal watch."
+      },
+      {
+        "file": "audio/mark_canceled/mark_canceled_03.mp3",
+        "text": "Disarmed. Good thing I wait for orders."
+      },
+      {
+        "file": "audio/mark_canceled/mark_canceled_04.mp3",
+        "text": "Canceled."
+      }
+    ],
+    "helmet_on_foot": [
+      {
+        "file": "audio/helmet_on_foot/helmet_on_foot_01.mp3",
+        "text": "Transferred to helmet comms. I've got your back on the ground, boss."
+      },
+      {
+        "file": "audio/helmet_on_foot/helmet_on_foot_02.mp3",
+        "text": "Ship is on watch. I'm in your visor now."
+      },
+      {
+        "file": "audio/helmet_on_foot/helmet_on_foot_03.mp3",
+        "text": "In your helmet."
+      },
+      {
+        "file": "audio/helmet_on_foot/helmet_on_foot_04.mp3",
+        "text": "Boots on the ground."
+      }
+    ],
+    "helmet_eva": [
+      {
+        "file": "audio/helmet_eva/helmet_eva_01.mp3",
+        "text": "EVA thrusters online. Seal integrity green. Don't drift off, boss."
+      },
+      {
+        "file": "audio/helmet_eva/helmet_eva_02.mp3",
+        "text": "Zero-G active. Monitoring your oxygen and suit pressure."
+      },
+      {
+        "file": "audio/helmet_eva/helmet_eva_03.mp3",
+        "text": "Stepping into the black. I've got a tether on your telemetry."
+      },
+      {
+        "file": "audio/helmet_eva/helmet_eva_04.mp3",
+        "text": "EVA active."
+      }
+    ],
+    "helmet_seated": [
+      {
+        "file": "audio/helmet_seated/helmet_seated_01.mp3",
+        "text": "Welcome back to the chair, boss. Ship link restored."
+      },
+      {
+        "file": "audio/helmet_seated/helmet_seated_02.mp3",
+        "text": "Back in the cockpit. Missed you—well, mostly your piloting."
+      },
+      {
+        "file": "audio/helmet_seated/helmet_seated_03.mp3",
+        "text": "Cockpit telemetry active. Ready to fly."
+      },
+      {
+        "file": "audio/helmet_seated/helmet_seated_04.mp3",
+        "text": "Back in the chair."
+      }
+    ],
+    "helmet_health_low": [
+      {
+        "file": "audio/helmet_health_low/helmet_health_low_01.mp3",
+        "text": "You're not looking so good, boss."
+      },
+      {
+        "file": "audio/helmet_health_low/helmet_health_low_02.mp3",
+        "text": "Are you a bullet sponge or something? Take cover!"
+      },
+      {
+        "file": "audio/helmet_health_low/helmet_health_low_03.mp3",
+        "text": "Suit vitals dropping. Hit a medpen before I have to explain this."
+      },
+      {
+        "file": "audio/helmet_health_low/helmet_health_low_04.mp3",
+        "text": "Health low."
+      }
+    ],
+    "helmet_health_critical": [
+      {
+        "file": "audio/helmet_health_critical/helmet_health_critical_01.mp3",
+        "text": "Critical trauma detected! Medpen now, boss—do not bleed out on me!"
+      },
+      {
+        "file": "audio/helmet_health_critical/helmet_health_critical_02.mp3",
+        "text": "Vitals redlining! Heal up before you drop!"
+      },
+      {
+        "file": "audio/helmet_health_critical/helmet_health_critical_03.mp3",
+        "text": "Vitals critical."
+      }
+    ],
+    "helmet_medpen": [
+      {
+        "file": "audio/helmet_medpen/helmet_medpen_01.mp3",
+        "text": "Popping a medpen. Try not to need another one."
+      },
+      {
+        "file": "audio/helmet_medpen/helmet_medpen_02.mp3",
+        "text": "Administering stim. Better already, boss."
+      },
+      {
+        "file": "audio/helmet_medpen/helmet_medpen_03.mp3",
+        "text": "Medpen out."
+      }
+    ],
+    "helmet_flashlight": [
+      {
+        "file": "audio/helmet_flashlight/helmet_flashlight_01.mp3",
+        "text": "Helmet light toggled."
+      },
+      {
+        "file": "audio/helmet_flashlight/helmet_flashlight_02.mp3",
+        "text": "Let there be light, boss."
+      },
+      {
+        "file": "audio/helmet_flashlight/helmet_flashlight_03.mp3",
+        "text": "Flashlight switched."
+      }
+    ],
+    "helmet_visor_toggle": [
+      {
+        "file": "audio/helmet_visor_toggle/helmet_visor_toggle_01.mp3",
+        "text": "Cycling helmet seal. Check atmosphere first, boss."
+      },
+      {
+        "file": "audio/helmet_visor_toggle/helmet_visor_toggle_02.mp3",
+        "text": "Helmet toggled."
+      }
+    ],
+    "helmet_temp_hot": [
+      {
+        "file": "audio/helmet_temp_hot/helmet_temp_hot_01.mp3",
+        "text": "Ambient temperature spiking. You're starting to roast in there, boss."
+      },
+      {
+        "file": "audio/helmet_temp_hot/helmet_temp_hot_02.mp3",
+        "text": "Suit cooling at maximum. Find shade or get back inside."
+      },
+      {
+        "file": "audio/helmet_temp_hot/helmet_temp_hot_03.mp3",
+        "text": "Extreme heat warning."
+      }
+    ],
+    "helmet_temp_cold": [
+      {
+        "file": "audio/helmet_temp_cold/helmet_temp_cold_01.mp3",
+        "text": "Freezing out here, boss. Suit heaters are working overtime."
+      },
+      {
+        "file": "audio/helmet_temp_cold/helmet_temp_cold_02.mp3",
+        "text": "Hypothermia risk climbing. Don't turn into a popsicle."
+      },
+      {
+        "file": "audio/helmet_temp_cold/helmet_temp_cold_03.mp3",
+        "text": "Extreme cold warning."
+      }
+    ],
+    "helmet_hydration_low": [
+      {
+        "file": "audio/helmet_hydration_low/helmet_hydration_low_01.mp3",
+        "text": "Hydration's getting low, boss. Organics really are high maintenance."
+      },
+      {
+        "file": "audio/helmet_hydration_low/helmet_hydration_low_02.mp3",
+        "text": "You need water or food soon. I'd help, but I run on electricity."
+      },
+      {
+        "file": "audio/helmet_hydration_low/helmet_hydration_low_03.mp3",
+        "text": "Hydration low."
+      }
+    ],
+    "helmet_hostile_contact": [
+      {
+        "file": "audio/helmet_hostile_contact/helmet_hostile_contact_01.mp3",
+        "text": "Contact! Keep your head down and check your corners, boss."
+      },
+      {
+        "file": "audio/helmet_hostile_contact/helmet_hostile_contact_02.mp3",
+        "text": "Hostiles on foot. Try not to catch any more lead."
+      },
+      {
+        "file": "audio/helmet_hostile_contact/helmet_hostile_contact_03.mp3",
+        "text": "Weapons hot."
+      }
+    ],
+    "armistice_enter": [
+      {
+        "file": "audio/armistice_enter/armistice_enter_01.mp3",
+        "text": "Entering armistice zone. Weapons locked out—so behave, boss."
+      },
+      {
+        "file": "audio/armistice_enter/armistice_enter_02.mp3",
+        "text": "Safe zone confirmed. You can relax the trigger finger."
+      },
+      {
+        "file": "audio/armistice_enter/armistice_enter_03.mp3",
+        "text": "Armistice active."
+      }
+    ],
+    "armistice_leave": [
+      {
+        "file": "audio/armistice_leave/armistice_leave_01.mp3",
+        "text": "Leaving armistice. Weapons unlocked. Keep your head on a swivel."
+      },
+      {
+        "file": "audio/armistice_leave/armistice_leave_02.mp3",
+        "text": "Out of the safe zone, boss. We're on our own now."
+      },
+      {
+        "file": "audio/armistice_leave/armistice_leave_03.mp3",
+        "text": "Weapons free."
+      }
+    ],
+    "crimestat_alert": [
+      {
+        "file": "audio/crimestat_alert/crimestat_alert_01.mp3",
+        "text": "CrimeStat detected. Congratulations, boss, we're officially popular."
+      },
+      {
+        "file": "audio/crimestat_alert/crimestat_alert_02.mp3",
+        "text": "Heads up—local authorities just flagged us. Avoid security scans."
+      },
+      {
+        "file": "audio/crimestat_alert/crimestat_alert_03.mp3",
+        "text": "Bounty network just lit up with your name. Nice work."
+      },
+      {
+        "file": "audio/crimestat_alert/crimestat_alert_04.mp3",
+        "text": "CrimeStat."
+      }
+    ],
+    "contract_update": [
+      {
+        "file": "audio/contract_update/contract_update_01.mp3",
+        "text": "Contract logged. Let's go earn our keep, boss."
+      },
+      {
+        "file": "audio/contract_update/contract_update_02.mp3",
+        "text": "Objective updated on your tracker."
+      },
+      {
+        "file": "audio/contract_update/contract_update_03.mp3",
+        "text": "Contract complete. Credits inbound. I'll take my cut in bandwidth."
+      },
+      {
+        "file": "audio/contract_update/contract_update_04.mp3",
+        "text": "Contract updated."
+      }
+    ],
+    "shields_low": [
+      {
+        "file": "audio/shields_low/shields_low_01.mp3",
+        "text": "Shields are dropping, boss. Might want to stop letting them shoot us."
+      },
+      {
+        "file": "audio/shields_low/shields_low_02.mp3",
+        "text": "Shields low. Recommend evasive or power to shields."
+      },
+      {
+        "file": "audio/shields_low/shields_low_03.mp3",
+        "text": "Shields low."
+      }
+    ],
+    "shields_down": [
+      {
+        "file": "audio/shields_down/shields_down_01.mp3",
+        "text": "Shields are down! Hull is taking direct hits."
+      },
+      {
+        "file": "audio/shields_down/shields_down_02.mp3",
+        "text": "No shields left, boss. Move!"
+      },
+      {
+        "file": "audio/shields_down/shields_down_03.mp3",
+        "text": "Shields down."
+      }
+    ],
+    "hull_critical": [
+      {
+        "file": "audio/hull_critical/hull_critical_01.mp3",
+        "text": "Hull critical! If we explode, I am going to be very annoyed."
+      },
+      {
+        "file": "audio/hull_critical/hull_critical_02.mp3",
+        "text": "Structural failure imminent. Disengage now, boss."
+      },
+      {
+        "file": "audio/hull_critical/hull_critical_03.mp3",
+        "text": "Hull critical."
+      }
+    ],
+    "oxygen_low": [
+      {
+        "file": "audio/oxygen_low/oxygen_low_01.mp3",
+        "text": "Oxygen is getting low, boss. I don't breathe, but you definitely do."
+      },
+      {
+        "file": "audio/oxygen_low/oxygen_low_02.mp3",
+        "text": "Suit oxygen critical. Find air or get back to the ship."
+      },
+      {
+        "file": "audio/oxygen_low/oxygen_low_03.mp3",
+        "text": "Oxygen low."
+      }
+    ],
+    "radiation_high": [
+      {
+        "file": "audio/radiation_high/radiation_high_01.mp3",
+        "text": "Radiation spike detected. Recommend getting out of the glow, boss."
+      },
+      {
+        "file": "audio/radiation_high/radiation_high_02.mp3",
+        "text": "High radiation exposure. Your suit won't hold that forever."
+      },
+      {
+        "file": "audio/radiation_high/radiation_high_03.mp3",
+        "text": "Radiation warning."
+      }
+    ],
+    "high_g": [
+      {
+        "file": "audio/high_g/high_g_01.mp3",
+        "text": "High G-load. Easy on the stick before you black out, boss."
+      },
+      {
+        "file": "audio/high_g/high_g_02.mp3",
+        "text": "G-forces climbing. Remember, humans are fragile."
+      },
+      {
+        "file": "audio/high_g/high_g_03.mp3",
+        "text": "High G."
+      }
+    ],
+    "missile_lock": [
+      {
+        "file": "audio/missile_lock/missile_lock_01.mp3",
+        "text": "Missile lock! Countermeasures ready, boss."
+      },
+      {
+        "file": "audio/missile_lock/missile_lock_02.mp3",
+        "text": "Incoming ordnance. Break and flare!"
+      },
+      {
+        "file": "audio/missile_lock/missile_lock_03.mp3",
+        "text": "Missile lock."
+      }
+    ],
+    "fuel_low": [
+      {
+        "file": "audio/fuel_low/fuel_low_01.mp3",
+        "text": "Fuel reserves are getting thin, boss. Might want to plan a pit stop."
+      },
+      {
+        "file": "audio/fuel_low/fuel_low_02.mp3",
+        "text": "Running low on fuel. Pushing the ship home is not in my specs."
+      },
+      {
+        "file": "audio/fuel_low/fuel_low_03.mp3",
+        "text": "Fuel low."
+      }
+    ],
+    "wake_summon": [
+      {
+        "file": "audio/wake_summon/wake_summon_01.mp3",
+        "text": "Listening, boss."
+      },
+      {
+        "file": "audio/wake_summon/wake_summon_02.mp3",
+        "text": "Yeah, boss?"
+      },
+      {
+        "file": "audio/wake_summon/wake_summon_03.mp3",
+        "text": "Right here. What do you need?"
+      },
+      {
+        "file": "audio/wake_summon/wake_summon_04.mp3",
+        "text": "Online."
+      }
+    ],
+    "ack_generic": [
+      {
+        "file": "audio/ack_generic/ack_generic_01.mp3",
+        "text": "And... done."
+      },
+      {
+        "file": "audio/ack_generic/ack_generic_02.mp3",
+        "text": "On it, boss."
+      },
+      {
+        "file": "audio/ack_generic/ack_generic_03.mp3",
+        "text": "Consider it handled."
+      },
+      {
+        "file": "audio/ack_generic/ack_generic_04.mp3",
+        "text": "Done."
+      }
+    ],
+    "status_report": [
+      {
+        "file": "audio/status_report/status_report_01.mp3",
+        "text": "All core systems nominal. Hull intact, telemetry green, and I'm still smarter than the station nav."
+      },
+      {
+        "file": "audio/status_report/status_report_02.mp3",
+        "text": "Diagnostics clean, boss. Ship and suit are holding together nicely."
+      },
+      {
+        "file": "audio/status_report/status_report_03.mp3",
+        "text": "Systems green across the board."
+      }
+    ],
+    "itinerary_next": [
+      {
+        "file": "audio/itinerary_next/itinerary_next_01.mp3",
+        "text": "Advancing to your next itinerary stop, boss."
+      },
+      {
+        "file": "audio/itinerary_next/itinerary_next_02.mp3",
+        "text": "Next waypoint pulled up on the deck."
+      },
+      {
+        "file": "audio/itinerary_next/itinerary_next_03.mp3",
+        "text": "Next stop logged."
+      }
+    ],
+    "quiet_mode": [
+      {
+        "file": "audio/quiet_mode/quiet_mode_01.mp3",
+        "text": "Going quiet, boss. I'll only chime in if something's about to kill us."
+      },
+      {
+        "file": "audio/quiet_mode/quiet_mode_02.mp3",
+        "text": "Chatter muted. Call me if you miss my voice."
+      },
+      {
+        "file": "audio/quiet_mode/quiet_mode_03.mp3",
+        "text": "Standing by silently."
+      }
+    ],
+    "chatter_resume": [
+      {
+        "file": "audio/chatter_resume/chatter_resume_01.mp3",
+        "text": "Chatter back online. Missed me already, huh?"
+      },
+      {
+        "file": "audio/chatter_resume/chatter_resume_02.mp3",
+        "text": "Comms open again, boss."
+      }
+    ],
+    "command_unknown": [
+      {
+        "file": "audio/command_unknown/command_unknown_01.mp3",
+        "text": "Didn't catch that, boss. Run it by me again."
+      },
+      {
+        "file": "audio/command_unknown/command_unknown_02.mp3",
+        "text": "Say again? Comms garbled that one."
+      },
+      {
+        "file": "audio/command_unknown/command_unknown_03.mp3",
+        "text": "Not sure what you meant there, boss."
+      }
+    ],
+    "chatter_quantum": [
+      {
+        "file": "audio/chatter_quantum/chatter_quantum_01.mp3",
+        "text": "Still in quantum. Running diagnostics—everything looks fine, except your coffee intake."
+      },
+      {
+        "file": "audio/chatter_quantum/chatter_quantum_02.mp3",
+        "text": "You know, I could calculate a million trajectories right now, and you'd still fly straight into an asteroid."
+      },
+      {
+        "file": "audio/chatter_quantum/chatter_quantum_03.mp3",
+        "text": "Quantum tunnel is clear. Enjoy the light show, boss."
+      },
+      {
+        "file": "audio/chatter_quantum/chatter_quantum_04.mp3",
+        "text": "Just checking in. Still alive, still bored, still faster than every nav computer in this sector."
+      },
+      {
+        "file": "audio/chatter_quantum/chatter_quantum_05.mp3",
+        "text": "Quantum drive is humming nicely. Best part of the job—nobody shooting at us."
+      },
+      {
+        "file": "audio/chatter_quantum/chatter_quantum_06.mp3",
+        "text": "If we hit a snare out here, I'm calling dibs on the countermeasures."
+      }
+    ],
+    "chatter_cruise": [
+      {
+        "file": "audio/chatter_cruise/chatter_cruise_01.mp3",
+        "text": "Sensors are quiet. Almost makes me suspicious."
+      },
+      {
+        "file": "audio/chatter_cruise/chatter_cruise_02.mp3",
+        "text": "All systems green. Honestly, it's nice when nobody is shooting at us."
+      },
+      {
+        "file": "audio/chatter_cruise/chatter_cruise_03.mp3",
+        "text": "Telemetry looks clean. Just say the word if you want to make a bad decision."
+      },
+      {
+        "file": "audio/chatter_cruise/chatter_cruise_04.mp3",
+        "text": "Smooth flying, boss. I'm almost impressed—almost."
+      },
+      {
+        "file": "audio/chatter_cruise/chatter_cruise_05.mp3",
+        "text": "Local space is clear. Good day to stay in one piece."
+      }
+    ],
+    "chatter_on_foot": [
+      {
+        "file": "audio/chatter_on_foot/chatter_on_foot_01.mp3",
+        "text": "Helmet link is solid. Don't forget where we parked the ship, boss."
+      },
+      {
+        "file": "audio/chatter_on_foot/chatter_on_foot_02.mp3",
+        "text": "Suit vitals look good. Try not to pick up anything that glows."
+      },
+      {
+        "file": "audio/chatter_on_foot/chatter_on_foot_03.mp3",
+        "text": "I'm keeping an eye on local comms while you wander around."
+      },
+      {
+        "file": "audio/chatter_on_foot/chatter_on_foot_04.mp3",
+        "text": "Still in your ear, boss. If something jumps out of a vent, I'm not screaming—just saying."
+      },
+      {
+        "file": "audio/chatter_on_foot/chatter_on_foot_05.mp3",
+        "text": "Ship is locked and watching the perimeter. Take your time."
+      }
+    ],
+    "chatter_combat_clear": [
+      {
+        "file": "audio/chatter_combat_clear/chatter_combat_clear_01.mp3",
+        "text": "Well, we're still breathing—well, you are. Nice flying, boss."
+      },
+      {
+        "file": "audio/chatter_combat_clear/chatter_combat_clear_02.mp3",
+        "text": "Not bad. Only mild structural trauma that time."
+      },
+      {
+        "file": "audio/chatter_combat_clear/chatter_combat_clear_03.mp3",
+        "text": "See? I told you I like this alive thing."
+      },
+      {
+        "file": "audio/chatter_combat_clear/chatter_combat_clear_04.mp3",
+        "text": "Hostiles clear. Let's patch up before the next bad idea."
+      }
+    ]
+  }
+}

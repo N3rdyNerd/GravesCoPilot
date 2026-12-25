@@ -1,0 +1,6 @@
+export const APP_NAME = 'O.R.B.I.T. CoPilot'
+export const APP_SHORT = 'O.R.B.I.T.'
+export const APP_EXPANSION = 'Onboard Real-time Bridge & Interface Telemetry'
+export const APP_ORG = 'Graves Collective'
+export const APP_ID = 'com.gravescollective.copilot'
+export const INSTALLER_NAME = 'ORBIT-CoPilot-Setup.exe'

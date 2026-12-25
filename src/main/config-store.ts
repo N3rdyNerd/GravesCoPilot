@@ -55,7 +55,12 @@ export class ConfigStore {
         voiceAttackCommands: parsed.voiceAttackCommands ?? {},
         itinerary: safeItinerary(parsed.itinerary),
         thresholds: { ...base.thresholds, ...(parsed.thresholds ?? {}) },
-        layouts: ensureTrackerModules(parsed.layouts ?? base.layouts)
+        layouts: ensureTrackerModules(parsed.layouts ?? base.layouts),
+        chatter: isChatter(parsed.chatter) ? parsed.chatter : base.chatter,
+        chatterMuted: Boolean(parsed.chatterMuted),
+        markTimeoutSec: clamp(parsed.markTimeoutSec, 10, 120, base.markTimeoutSec),
+        keyphrase: migrateWake(parsed),
+        wakeMigratedToNetty: true
       }
     } catch {
       return defaultConfig()
@@ -70,6 +75,16 @@ export class ConfigStore {
 
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
+}
+
+function isChatter(value: unknown): value is AppConfig['chatter'] {
+  return value === 'off' || value === 'rare' || value === 'normal' || value === 'chatty'
+}
+
+function migrateWake(parsed: Partial<AppConfig>): string {
+  if (parsed.wakeMigratedToNetty) return typeof parsed.keyphrase === 'string' && parsed.keyphrase.trim() ? parsed.keyphrase : 'Netty'
+  if (!parsed.keyphrase || parsed.keyphrase === 'Computer') return 'Netty'
+  return parsed.keyphrase
 }
 
 function safeItinerary(raw: unknown) {

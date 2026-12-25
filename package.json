@@ -1,7 +1,7 @@
 {
   "name": "graves-copilot",
-  "version": "0.1.0-alpha.6",
-  "description": "GravesCoPilot — Graves Collective ship co-pilot for Star Citizen 5.0 telemetry",
+  "version": "0.1.0-alpha.7",
+  "description": "O.R.B.I.T. CoPilot — Onboard Real-time Bridge & Interface Telemetry for Star Citizen 5.0",
   "author": "Graves Collective",
   "license": "Apache-2.0",
   "main": "./out/main/index.js",

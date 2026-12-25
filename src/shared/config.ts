@@ -15,7 +15,7 @@ export function defaultConfig(): AppConfig {
     pinLayout: false,
     pinnedContext: 'pilot',
     layouts: cloneLayouts(DEFAULT_LAYOUTS),
-    keyphrase: 'Computer',
+    keyphrase: 'Netty',
     triggerMode: 'both',
     verbosity: 'full',
     ttsVoice: '',
@@ -37,6 +37,10 @@ export function defaultConfig(): AppConfig {
     voiceAttackPath: '',
     voiceAttackEnabled: false,
     voiceAttackCommands: {},
-    itinerary: emptyItinerary()
+    itinerary: emptyItinerary(),
+    chatter: 'normal',
+    chatterMuted: false,
+    markTimeoutSec: 45,
+    wakeMigratedToNetty: true
   }
 }

@@ -45,7 +45,14 @@ const api = {
   onPtt: (handler: (down: boolean) => void) => subscribe('voice:ptt', handler),
   onOverlay: (handler: (state: { visible: boolean; locked: boolean }) => void) => subscribe('overlay:state', handler),
   onConfig: (handler: (config: AppConfig) => void) => subscribe('config:state', handler),
-  onVoicePhase: (handler: (phase: import('../shared/types').VoicePhase) => void) => subscribe('voice:phase', handler)
+  onVoicePhase: (handler: (phase: import('../shared/types').VoicePhase) => void) => subscribe('voice:phase', handler),
+  getNettyStatus: (): Promise<import('../shared/voice-pack').NettyPackStatus> => ipcRenderer.invoke('netty:status'),
+  pickNettyClip: (slot: string): Promise<{ clip: { file: string; text: string }; path: string } | null> =>
+    ipcRenderer.invoke('netty:pick', slot),
+  readNettyClip: (file: string): Promise<Uint8Array> => ipcRenderer.invoke('netty:read', file),
+  getMarkState: (): Promise<{ armed: boolean; label: string | null; remainingMs: number }> => ipcRenderer.invoke('voice:mark'),
+  onMark: (handler: (state: { armed: boolean; transition: string; label: string | null; timeoutMs?: number }) => void) =>
+    subscribe('voice:mark', handler)
 }
 
 function subscribe<T>(channel: string, handler: (payload: T) => void): () => void {

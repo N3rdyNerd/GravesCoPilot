@@ -28,8 +28,8 @@ import { EventLogPanel } from './components/EventLogPanel'
 import type { EventLogEntry } from '../../shared/event-log'
 import { PowerModule } from './modules/PowerModule'
 import { shouldSpeakTts } from '../../shared/audio-policy'
-import type { SoundEvent } from '../../shared/soundpack'
 import { applyAppearance } from './theme'
+import { APP_EXPANSION, APP_NAME, APP_ORG } from '../../shared/branding'
 import { usePrefersReducedMotion } from './hooks'
 import { actionForMode, deriveMode, headerModeActive, modeLabel } from '../../shared/modes'
 import { arriveIfMatched, courseMismatch, sampleItinerary } from '../../shared/itinerary'
@@ -46,6 +46,8 @@ export function App() {
   const [panel, setPanel] = useState<'cockpit' | 'settings' | 'simulator' | 'commands' | 'logs'>('cockpit')
   const [eventLog, setEventLog] = useState<EventLogEntry[]>([])
   const [speechStatus, setSpeechStatus] = useState<{ state: string; message: string } | null>(null)
+  const [mark, setMark] = useState<{ armed: boolean; label: string | null; remainingMs: number }>({ armed: false, label: null, remainingMs: 0 })
+  const [nettyStatus, setNettyStatus] = useState<{ present: boolean; filledSlots: number; clipCount: number; name: string | null } | null>(null)
   const [command, setCommand] = useState('')
   const [log, setLog] = useState<string[]>([])
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
@@ -76,7 +78,7 @@ export function App() {
       window.graves.onActions(setActions),
       window.graves.onSpeak((payload) => {
         const text = typeof payload === 'string' ? payload : payload.text
-        const soundEvent = (typeof payload === 'string' ? 'command_ack' : payload.soundEvent ?? 'command_ack') as SoundEvent
+        const soundEvent = typeof payload === 'string' ? 'ack_generic' : payload.soundEvent ?? 'ack_generic'
         setVoicePhase('speaking')
         void window.graves.getConfig().then(async (latest) => {
           const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
@@ -110,6 +112,10 @@ export function App() {
         applyAppearance(next.theme, next.reducedMotion)
       }),
       window.graves.onVoicePhase(setVoicePhase),
+      window.graves.onMark((next) => {
+        setMark({ armed: next.armed, label: next.label, remainingMs: next.timeoutMs ?? 0 })
+        setVoicePhase(next.armed ? 'armed' : 'listening')
+      }),
       window.graves.onEventLog(setEventLog),
       window.graves.onSpeechStatus((status) => {
         setSpeechStatus(status)
@@ -131,6 +137,8 @@ export function App() {
       if (status.state === 'error') setVoicePhase('error')
       if (status.state === 'listening') setVoicePhase('listening')
     })
+    void window.graves.getNettyStatus().then(setNettyStatus)
+    void window.graves.getMarkState().then(setMark)
     return () => {
       offs.forEach((off) => off())
       window.speechSynthesis.removeEventListener('voiceschanged', loadVoices)
@@ -145,6 +153,14 @@ export function App() {
   const layout = useMemo(() => (config ? layoutFor(config.layouts, context === 'menu' ? 'on-foot' : context) : []), [config, context])
   const mode = config?.autoSwitchMode ? deriveMode(state) : (config?.manualMode ?? 'scm')
   const spooling = state?.flight?.masterModeSpooled === false
+
+  useEffect(() => {
+    if (!mark.armed) return
+    const timer = window.setInterval(() => {
+      setMark((prev) => ({ ...prev, remainingMs: Math.max(0, prev.remainingMs - 250) }))
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [mark.armed])
 
   useEffect(() => {
     if (!config || !state) return
@@ -167,7 +183,7 @@ export function App() {
     }
   }, [state?.vitals?.location, state?.quantum?.destination, config?.itinerary.activeIndex])
 
-  if (!config) return <div className="boot">Starting GravesCoPilot…</div>
+  if (!config) return <div className="boot">Starting {APP_NAME}…</div>
 
   const save = async (patch: Partial<AppConfig>) => {
     const next = await window.graves.updateConfig(patch)
@@ -199,10 +215,10 @@ export function App() {
       {spooling && !reducedMotion && <i className="mode-sweep" />}
       <header className="topbar">
         <div>
-          <p className="eyebrow">Graves Collective</p>
-          <h1>GravesCoPilot</h1>
+          <p className="eyebrow" title={APP_EXPANSION}>{APP_ORG} · {APP_EXPANSION}</p>
+          <h1>{APP_NAME}</h1>
         </div>
-        <VoiceOrb phase={voicePhase} keyphrase={config.keyphrase} />
+        <VoiceOrb phase={mark.armed ? 'armed' : voicePhase} compact keyphrase={config.keyphrase} markLabel={mark.label} markRemainingMs={mark.remainingMs} />
         <div className={`link ${status?.link ?? 'disconnected'}`}>
           <i />
           <div>
@@ -286,7 +302,7 @@ export function App() {
             </button>
             <button
               onClick={async () => {
-                const json = prompt('Paste Graves Collective layout JSON')
+                const json = prompt('Paste O.R.B.I.T. layout JSON')
                 if (!json) return
                 setConfig(await window.graves.importLayouts(json))
               }}
@@ -305,6 +321,14 @@ export function App() {
                 </button>
               ))}
           </div>
+          <div className="cockpit-stage">
+          <VoiceOrb
+            phase={mark.armed ? 'armed' : voicePhase}
+            keyphrase={config.keyphrase}
+            forefront={mark.armed || voicePhase === 'listening' || voicePhase === 'speaking' || voicePhase === 'summoned' || voicePhase === 'triggered'}
+            markLabel={mark.label}
+            markRemainingMs={mark.remainingMs}
+          />
           <Grid
             key={`${context}-${mode}`}
             className={`canvas swap ${reducedMotion ? 'reduced' : ''}`}
@@ -330,6 +354,7 @@ export function App() {
               </div>
             ))}
           </Grid>
+          </div>
         </>
       )}
 
@@ -373,6 +398,18 @@ export function App() {
             <Toggle label="Hull damage" value={sim.hullDamage} onChange={(hullDamage) => void window.graves.setSimulator({ hullDamage }).then(setSim)} />
             <Toggle label="Fuel drain" value={sim.drainFuel} onChange={(drainFuel) => void window.graves.setSimulator({ drainFuel }).then(setSim)} />
             <Toggle label="Quantum jump" value={sim.quantumJump} onChange={(quantumJump) => void window.graves.setSimulator({ quantumJump }).then(setSim)} />
+            <label>
+              Quantum ETA {Math.round(sim.quantumEtaSeconds)}s
+              <input
+                type="range"
+                min={12}
+                max={420}
+                value={sim.quantumEtaSeconds}
+                onChange={(event) => void window.graves.setSimulator({ quantumEtaSeconds: Number(event.target.value) }).then(setSim)}
+              />
+            </label>
+            <button onClick={() => void window.graves.setSimulator({ quantumInterdict: true }).then(setSim)}>Simulate interdiction</button>
+            <Toggle label="Missile lock" value={sim.missileLock} onChange={(missileLock) => void window.graves.setSimulator({ missileLock }).then(setSim)} />
             <Toggle label="Gear down" value={sim.gearDown} onChange={(gearDown) => void window.graves.setSimulator({ gearDown }).then(setSim)} />
             <Toggle label="Lights" value={sim.lights} onChange={(lights) => void window.graves.setSimulator({ lights }).then(setSim)} />
             <Toggle label="Doors open" value={sim.doorsOpen} onChange={(doorsOpen) => void window.graves.setSimulator({ doorsOpen }).then(setSim)} />
@@ -549,7 +586,24 @@ export function App() {
             Wake keyphrase
             <input value={config.keyphrase} onChange={(event) => void save({ keyphrase: event.target.value })} />
           </label>
-          <p className="help">Say “{config.keyphrase}, landing gear up” or “{config.keyphrase}, fuel check”. Change Computer to Nettie or any name.</p>
+          <p className="help">Say “{config.keyphrase}, landing gear up” or “{config.keyphrase}, fuel check”. Default wake phrase is Netty.</p>
+          <label>
+            Netty Chatter
+            <select value={config.chatter} onChange={(event) => void save({ chatter: event.target.value as AppConfig['chatter'] })}>
+              <option value="off">Off</option>
+              <option value="rare">Rare</option>
+              <option value="normal">Normal</option>
+              <option value="chatty">Chatty</option>
+            </select>
+          </label>
+          <label>
+            On My Mark timeout {config.markTimeoutSec}s
+            <input type="range" min={10} max={120} value={config.markTimeoutSec} onChange={(event) => void save({ markTimeoutSec: Number(event.target.value) })} />
+          </label>
+          <p className="help">
+            Built-in Netty pack: {nettyStatus?.name ?? 'Netty (Built-in Default AI)'} · {nettyStatus?.clipCount ?? 0} clips in {nettyStatus?.filledSlots ?? 0} slots.
+            Missing slots fall back to Windows TTS. Custom local / HCS packs stay optional below.
+          </p>
           <label>
             Trigger mode
             <select value={config.triggerMode} onChange={(event) => void save({ triggerMode: event.target.value as AppConfig['triggerMode'] })}>
@@ -597,7 +651,7 @@ export function App() {
             Volume {Math.round(config.ttsVolume * 100)}%
             <input type="range" min={0} max={1} step={0.05} value={config.ttsVolume} onChange={(event) => void save({ ttsVolume: Number(event.target.value) })} />
           </label>
-          <button onClick={() => void speak('Graves co-pilot online. Systems nominal.', config)}>Test Voice</button>
+          <button onClick={() => void speak('O.R.B.I.T. CoPilot online. Systems nominal.', config)}>Test Voice</button>
           <p className="help">Mic listener: {speechStatus?.state ?? 'unknown'} — {speechStatus?.message ?? 'No status yet.'}</p>
           <button onClick={() => void window.graves.restartSpeech().then(setSpeechStatus)}>Restart Mic Listener</button>
           <label className="switch">
@@ -661,7 +715,7 @@ export function App() {
           <input
             value={command}
             onChange={(event) => setCommand(event.target.value)}
-            placeholder={`Command Test Bar — try “${config.keyphrase}, shield status” or “landing gear up”`}
+            placeholder={`Command Test Bar — try “${config.keyphrase}, shield status” or “${config.keyphrase}, jump on my mark”`}
           />
           <button type="submit">Send</button>
         </form>

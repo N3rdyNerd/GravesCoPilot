@@ -28,6 +28,9 @@ export interface SimulatorControls {
   powerWeapons: number
   powerShields: number
   powerEngines: number
+  quantumEtaSeconds: number
+  quantumInterdict: boolean
+  missileLock: boolean
 }
 
 export const DEFAULT_CONTROLS: SimulatorControls = {
@@ -56,7 +59,10 @@ export const DEFAULT_CONTROLS: SimulatorControls = {
   weaponsPower: true,
   powerWeapons: 33,
   powerShields: 33,
-  powerEngines: 34
+  powerEngines: 34,
+  quantumEtaSeconds: 360,
+  quantumInterdict: false,
+  missileLock: false
 }
 
 interface SimShip {
@@ -95,6 +101,14 @@ export class SimulatorEngine {
     if (patch.shieldHit) this.applyHit(patch.shieldHit)
     if (patch.quantumJump === true) this.beginJump()
     if (patch.quantumJump === false && this.ship.qtState !== 'IDLE') this.resetQuantum()
+    if (patch.quantumEtaSeconds !== undefined && this.ship.qtState === 'TRAVELING') {
+      this.ship.eta = Math.max(0, patch.quantumEtaSeconds)
+    }
+    if (patch.quantumInterdict) {
+      this.resetQuantum()
+      this.controls.quantumJump = false
+      this.controls.quantumInterdict = false
+    }
   }
 
   applyAction(actionName: string): void {
@@ -121,6 +135,14 @@ export class SimulatorEngine {
     if (actionName === 'v_power_preset_engines_max') this.setAllocation(0, 0, 100)
     if (actionName === 'v_power_preset_shields_half') this.setAllocation(25, 50, 25)
     if (actionName === 'v_power_reset') this.setAllocation(33, 33, 34)
+    if (actionName === 'v_quantum_spool' || actionName === 'v_quantum_engage') {
+      this.controls.quantumJump = true
+      this.beginJump()
+    }
+    if (actionName === 'v_quantum_abort') {
+      this.controls.quantumJump = false
+      this.resetQuantum()
+    }
   }
 
   setAllocation(weapons: number, shields: number, engines: number): void {
@@ -240,7 +262,7 @@ export class SimulatorEngine {
             radr: 'ANNUNCIATOR_STATE_NOMINAL',
             prox: this.ship.altitude < 60 ? 'ANNUNCIATOR_STATE_MINOR_ON' : 'ANNUNCIATOR_STATE_NOMINAL',
             hit: this.controls.shieldHit ? 'ANNUNCIATOR_STATE_MAJOR_FLASHING' : 'ANNUNCIATOR_STATE_NOMINAL',
-            misl: 'ANNUNCIATOR_STATE_NOMINAL'
+            misl: this.controls.missileLock ? 'ANNUNCIATOR_STATE_MAJOR_FLASHING' : 'ANNUNCIATOR_STATE_NOMINAL'
           },
           flight: {
             state: {
@@ -345,7 +367,7 @@ export class SimulatorEngine {
         this.ship.calibration = Math.min(1, this.ship.calibration + dt * 0.28)
         if (this.ship.spool >= 1 && this.ship.calibration >= 1) {
           this.ship.qtState = 'TRAVELING'
-          this.ship.eta = 28
+          this.ship.eta = Math.max(12, this.controls.quantumEtaSeconds)
         }
       } else if (this.ship.qtState === 'TRAVELING') {
         this.ship.eta = Math.max(0, this.ship.eta - dt)

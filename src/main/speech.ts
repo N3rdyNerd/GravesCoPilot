@@ -20,7 +20,8 @@ export class SpeechListener {
     keyphrase: string,
     onHeard: (text: string) => void,
     onEvent?: (event: SpeechEvent) => void,
-    onStatus?: (status: SpeechStatus) => void
+    onStatus?: (status: SpeechStatus) => void,
+    armed = false
   ): SpeechStatus {
     this.stop()
     this.onHeard = onHeard
@@ -62,7 +63,7 @@ export class SpeechListener {
       this.onEvent?.({ type: 'error', message })
       this.child = null
     })
-    this.child.stdin.write(`${JSON.stringify({ phrases: grammarPhrases(keyphrase), keyphrase })}\n`)
+    this.child.stdin.write(`${JSON.stringify({ phrases: grammarPhrases(keyphrase, armed), keyphrase, armed })}\n`)
     return this.status
   }
 

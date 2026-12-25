@@ -54,7 +54,7 @@ const TRACKER_MODULES = ['power', 'crimestat', 'contract', 'itinerary']
 
 export const DEFAULT_LAYOUTS: LayoutBook = {
   version: 1,
-  name: 'Graves Collective',
+  name: 'O.R.B.I.T. CoPilot',
   layouts: {
     pilot,
     turret,

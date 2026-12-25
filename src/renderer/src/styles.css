@@ -152,6 +152,9 @@ input, select {
 }
 .eyebrow { margin: 0; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); font-size: 11px; }
 h1, h2 { margin: 0; }
+.topbar h1 { white-space: nowrap; font-size: 22px; letter-spacing: 0.04em; }
+.topbar > div:first-child { min-width: 220px; max-width: 280px; }
+.topbar .eyebrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar nav, .theme-switch { display: flex; gap: 8px; align-items: center; }
 .theme-switch select { min-width: 168px; }
 .link { display: flex; gap: 10px; align-items: center; }
@@ -161,6 +164,28 @@ h1, h2 { margin: 0; }
 .link span, .help, .empty, .boot { color: var(--muted); }
 .hint { background: color-mix(in srgb, var(--amber) 16%, var(--bg)); color: var(--amber); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); }
+.cockpit-stage { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.cockpit-stage .canvas { height: 100%; }
+.cockpit-stage .voice-orb.centerpiece {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%) scale(0.92);
+  z-index: 8;
+  pointer-events: none;
+  transition: transform 280ms ease, opacity 280ms ease, filter 280ms ease;
+  opacity: 0.88;
+}
+.cockpit-stage .voice-orb.centerpiece.forefront {
+  transform: translate(-50%, -50%) scale(1.18);
+  opacity: 1;
+  z-index: 9;
+  filter: drop-shadow(0 0 28px var(--glow));
+}
+.cockpit-stage .voice-orb.centerpiece.armed,
+.hud .voice-orb.armed {
+  filter: drop-shadow(0 0 22px rgba(255, 107, 74, 0.7));
+}
 .canvas { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
 .canvas.swap { animation: layout-in 280ms ease; }
 .module {
@@ -433,23 +458,17 @@ h1, h2 { margin: 0; }
 .switch { display: flex; gap: 8px; align-items: center; }
 .boot { padding: 40px; }
 
-.voice-orb { display: flex; align-items: center; gap: 8px; min-width: 132px; }
+.voice-orb { display: flex; align-items: center; gap: 8px; min-width: 132px; position: relative; }
 .voice-orb.compact { min-width: 0; }
-.orb-core, .orb-ring { width: 18px; height: 18px; border-radius: 50%; }
-.orb-core { background: var(--cyan); box-shadow: 0 0 10px var(--glow); }
-.orb-ring { position: absolute; }
-.voice-orb { position: relative; }
-.voice-orb .orb-ring {
-  width: 26px; height: 26px; border: 1px solid var(--cyan); opacity: 0.5;
-}
-.voice-orb.listening .orb-core { animation: listen 1.8s ease-in-out infinite; }
-.voice-orb.error .orb-core { background: var(--red); box-shadow: 0 0 12px var(--red); }
-.voice-orb.starting .orb-core { background: var(--amber); }
-.voice-orb.triggered .orb-core { animation: flare 0.45s ease; background: var(--gold); }
-.voice-orb.speaking .orb-wave { display: flex; }
-.orb-wave { display: none; align-items: flex-end; gap: 2px; height: 16px; }
-.orb-wave i { width: 2px; height: 6px; background: var(--cyan); animation: wave 0.7s ease-in-out infinite; }
-.voice-orb span { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+.voice-orb canvas { display: block; }
+.voice-orb.compact canvas { width: 46px; height: 46px; }
+.voice-orb.centerpiece { flex-direction: column; min-width: 0; }
+.voice-orb.centerpiece canvas { width: 280px; height: 280px; }
+.voice-orb.settled { opacity: 0.8; }
+.voice-orb.forefront.compact { transform: scale(1.18); }
+.voice-orb span { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; text-align: center; }
+.voice-orb.armed span, .orb-armed-label { color: var(--amber); font-weight: 700; letter-spacing: 0.08em; }
+.hud .voice-orb.forefront { transform: scale(1.2); }
 
 html:has(body.overlay-body),
 .overlay-body {

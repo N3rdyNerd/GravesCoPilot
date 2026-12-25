@@ -13,7 +13,8 @@ export type LinkState =
 export type TriggerMode = 'keyphrase' | 'ptt' | 'both'
 export type Verbosity = 'full' | 'critical' | 'muted'
 export type ThemeId = 'graves' | 'holographic' | 'industrial' | 'obsidian'
-export type VoicePhase = 'idle' | 'listening' | 'triggered' | 'speaking' | 'error' | 'starting'
+export type VoicePhase = 'idle' | 'listening' | 'triggered' | 'speaking' | 'error' | 'starting' | 'armed' | 'summoned'
+export type ChatterLevel = 'off' | 'rare' | 'normal' | 'chatty'
 
 export interface GaugeReading {
   current: number | null
@@ -229,6 +230,10 @@ export interface AppConfig {
   voiceAttackEnabled: boolean
   voiceAttackCommands: Record<string, string>
   itinerary: Itinerary
+  chatter: ChatterLevel
+  chatterMuted: boolean
+  markTimeoutSec: number
+  wakeMigratedToNetty: boolean
 }
 
 export interface ItineraryStop {
@@ -266,7 +271,7 @@ export interface CalloutEvent {
 }
 
 export interface ParsedCommand {
-  kind: 'action' | 'query' | 'unknown'
+  kind: 'action' | 'query' | 'unknown' | 'arm' | 'companion'
   phrase: string
   actionName?: string
   query?: StatusQuery
@@ -274,6 +279,8 @@ export interface ParsedCommand {
   label?: string
   soundEvent?: string
   power?: import('./power').PowerIntent
+  companion?: 'quiet' | 'chatter_resume' | 'wake'
+  armedCommand?: ParsedCommand
 }
 
 export type StatusQuery =

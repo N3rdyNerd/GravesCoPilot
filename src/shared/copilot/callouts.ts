@@ -64,8 +64,6 @@ export class CalloutEngine {
       const spooled = (qt.spoolRatio ?? 0) >= 0.99 && (qt.state === 'ALIGNING' || qt.state === 'IDLE')
       this.edge(events, 'qt-spooled', Boolean(spooled && (qt.calibrationRatio ?? 0) >= 0.99), now, false, 'Quantum drive spooled.')
       this.edge(events, 'qt-jump', qt.state === 'TRAVELING', now, false, 'Quantum jump started.')
-      const arriving = qt.state === 'TRAVELING' && qt.etaSeconds !== null && qt.etaSeconds <= t.arrivingSoonSeconds
-      this.edge(events, 'qt-arrive', Boolean(arriving), now, false, 'Arriving soon.')
     }
 
     const g = state.flight?.gCurrent ?? state.vitals?.gravity
@@ -97,6 +95,39 @@ export class CalloutEngine {
     if (body !== null && body !== undefined) {
       this.thresholdDown(events, 'temp-low', body, t.tempLow, 1.5, now, true, 'Body temperature low.')
       this.thresholdUp(events, 'temp-high', body, t.tempHigh, 1.5, now, true, 'Body temperature high.')
+    }
+
+    const hull = state.vehicle?.hull
+    if (hull !== null && hull !== undefined) {
+      this.thresholdDown(events, 'hull-critical', hull, 0.25, 0.08, now, true, 'Hull critical.')
+    }
+
+    const health = state.vitals?.health.ratio
+    if (health !== null && health !== undefined) {
+      this.thresholdDown(events, 'health-low', health, 0.4, 0.08, now, false, 'Health low.')
+      this.thresholdDown(events, 'health-critical', health, 0.2, 0.08, now, true, 'Health critical.')
+    }
+
+    const thirst = state.vitals?.thirst.ratio
+    if (thirst !== null && thirst !== undefined) {
+      this.thresholdDown(events, 'hydration', thirst, 0.25, 0.08, now, false, 'Hydration low.')
+    }
+
+    const locomotion = state.vitals?.locomotion
+    const prevLoco = prev?.vitals?.locomotion
+    if (locomotion && prevLoco && locomotion !== prevLoco) {
+      if (locomotion === 'ON_FOOT' || locomotion === 'ONFOOT') this.pulse(events, 'loco-foot', true, now, false, 'On foot.')
+      if (locomotion === 'EVA') this.pulse(events, 'loco-eva', true, now, false, 'EVA.')
+      if (locomotion === 'SEATED') this.pulse(events, 'loco-seat', true, now, false, 'Seated.')
+    }
+
+    const locked = state.annunciators.some((light) => light.id === 'misl' && (light.severity === 'warning' || light.severity === 'caution'))
+    this.edge(events, 'missile-lock', locked, now, true, 'Missile lock.')
+
+    const revision = state.contract?.revision
+    const prevRevision = prev?.contract?.revision
+    if (revision !== null && revision !== undefined && prevRevision !== null && prevRevision !== undefined && revision !== prevRevision) {
+      this.pulse(events, 'contract-update', true, now, false, 'Contract updated.')
     }
 
     this.previous = state

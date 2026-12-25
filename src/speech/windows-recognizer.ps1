@@ -1,5 +1,5 @@
-# Local Windows speech recognition for GravesCoPilot.
-# Reads one JSON line { "phrases": [...], "keyphrase": "Computer" } from stdin,
+# Local Windows speech recognition for O.R.B.I.T. CoPilot.
+# Reads one JSON line { "phrases": [...], "keyphrase": "Netty", "armed": false } from stdin,
 # then writes structured JSON lines on stdout.
 # Uses a synchronous Recognize() loop so Windows PowerShell 5.1 never has to
 # marshal async System.Speech callbacks through a PowerShell runspace.
@@ -20,7 +20,8 @@ try {
   $payload = $line | ConvertFrom-Json
   $phrases = @($payload.phrases)
   $keyphrase = [string]$payload.keyphrase
-  if (-not $keyphrase) { $keyphrase = 'Computer' }
+  $armed = [bool]$payload.armed
+  if (-not $keyphrase) { $keyphrase = 'Netty' }
   if ($phrases.Count -eq 0) { throw 'Grammar phrase list was empty.' }
 
   $choices = New-Object System.Speech.Recognition.Choices
@@ -62,7 +63,8 @@ try {
     if ($grammarName -eq 'dictation') {
       $spoken = $text.ToLowerInvariant()
       $startsWithWake = $spoken.StartsWith($wake)
-      if ($startsWithWake -and $confidence -ge 0.55) {
+      $markWord = $armed -and (@('mark','go','execute','do it','now','cancel','stand down','belay that','abort') -contains $spoken)
+      if (($startsWithWake -or $markWord) -and $confidence -ge 0.55) {
         Write-SpeechEvent @{ type = 'heard'; text = $text; confidence = $confidence; grammar = 'dictation' }
       } else {
         Write-SpeechEvent @{ type = 'rejected'; text = $text; confidence = $confidence }

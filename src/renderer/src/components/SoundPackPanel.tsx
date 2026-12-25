@@ -30,7 +30,7 @@ export function SoundPackPanel({
     <>
       <h2>Voice / Sound Pack</h2>
       <p className="help">
-        Point GravesCoPilot at a local HCS or custom folder. No copyrighted pack files are bundled with the app.
+        Optional extra: point O.R.B.I.T. CoPilot at a local HCS or custom folder. Netty is the default built-in pack.
       </p>
       <label className="switch">
         <input

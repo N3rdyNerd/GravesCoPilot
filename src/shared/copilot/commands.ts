@@ -1,7 +1,7 @@
 import type { CopilotState, ParsedCommand, StatusQuery, TriggerableAction } from '../types'
 import type { PowerIntent } from '../power'
 import { stripFillers, tokenScore, tokenizeCommand } from './fuzzy'
-import type { SoundEvent } from '../soundpack'
+import { isMarkCancel, isMarkExecute, stripOnMyMark } from '../on-my-mark'
 
 export interface CommandSpec {
   phrases: string[]
@@ -9,52 +9,78 @@ export interface CommandSpec {
   query?: StatusQuery
   desired?: 'on' | 'off' | 'toggle'
   label: string
-  soundEvent?: SoundEvent
+  soundEvent?: string
 }
 
 export const COMMAND_CATALOG: CommandSpec[] = [
   { phrases: ['landing gear up', 'gear up', 'raise gear', 'retract gear', 'raise the gear'], actionName: 'v_toggle_landing_system', desired: 'off', label: 'Landing gear up', soundEvent: 'gear_up' },
   { phrases: ['landing gear down', 'gear down', 'lower gear', 'deploy gear', 'drop gear', 'drop the gear'], actionName: 'v_toggle_landing_system', desired: 'on', label: 'Landing gear down', soundEvent: 'gear_down' },
   { phrases: ['landing gear', 'toggle gear', 'toggle landing gear'], actionName: 'v_toggle_landing_system', desired: 'toggle', label: 'Toggle landing gear' },
-  { phrases: ['lights on', 'exterior lights on', 'headlights on'], actionName: 'v_lights', desired: 'on', label: 'Lights on' },
-  { phrases: ['lights off', 'exterior lights off', 'headlights off'], actionName: 'v_lights', desired: 'off', label: 'Lights off' },
-  { phrases: ['toggle lights', 'lights', 'headlights', 'exterior lights'], actionName: 'v_lights', desired: 'toggle', label: 'Toggle lights' },
-  { phrases: ['open doors', 'doors open', 'pop doors', 'pop the doors'], actionName: 'v_toggle_all_doors', desired: 'on', label: 'Open doors', soundEvent: 'doors_open' },
-  { phrases: ['close doors', 'doors close', 'doors closed'], actionName: 'v_toggle_all_doors', desired: 'off', label: 'Close doors', soundEvent: 'doors_close' },
-  { phrases: ['toggle doors', 'doors'], actionName: 'v_toggle_all_doors', desired: 'toggle', label: 'Toggle doors' },
+  { phrases: ['lights on', 'exterior lights on', 'headlights on'], actionName: 'v_lights', desired: 'on', label: 'Lights on', soundEvent: 'lights_toggle' },
+  { phrases: ['lights off', 'exterior lights off', 'headlights off'], actionName: 'v_lights', desired: 'off', label: 'Lights off', soundEvent: 'lights_toggle' },
+  { phrases: ['toggle lights', 'lights', 'headlights', 'exterior lights'], actionName: 'v_lights', desired: 'toggle', label: 'Toggle lights', soundEvent: 'lights_toggle' },
+  { phrases: ['open doors', 'doors open', 'pop doors', 'pop the doors'], actionName: 'v_toggle_all_doors', desired: 'on', label: 'Open doors', soundEvent: 'doors_toggle' },
+  { phrases: ['close doors', 'doors close', 'doors closed'], actionName: 'v_toggle_all_doors', desired: 'off', label: 'Close doors', soundEvent: 'doors_toggle' },
+  { phrases: ['toggle doors', 'doors'], actionName: 'v_toggle_all_doors', desired: 'toggle', label: 'Toggle doors', soundEvent: 'doors_toggle' },
   { phrases: ['lock doors', 'doors lock'], actionName: 'v_toggle_all_doorlocks', desired: 'on', label: 'Lock doors' },
   { phrases: ['unlock doors', 'doors unlock'], actionName: 'v_toggle_all_doorlocks', desired: 'off', label: 'Unlock doors' },
-  { phrases: ['power on', 'ship power on', 'power up', 'power up the ship', 'flight ready', 'turn the ship on', 'start her up'], actionName: 'v_power_toggle', desired: 'on', label: 'Power on', soundEvent: 'ship_power_on' },
-  { phrases: ['power off', 'ship power off', 'power down', 'shut down the ship', 'shut down'], actionName: 'v_power_toggle', desired: 'off', label: 'Power off', soundEvent: 'ship_power_off' },
+  { phrases: ['power on', 'ship power on', 'power up', 'power up the ship', 'flight ready', 'turn the ship on', 'start her up'], actionName: 'v_power_toggle', desired: 'on', label: 'Power on', soundEvent: 'power_on' },
+  { phrases: ['power off', 'ship power off', 'power down', 'shut down the ship', 'shut down'], actionName: 'v_power_toggle', desired: 'off', label: 'Power off', soundEvent: 'power_off' },
   { phrases: ['toggle power', 'power'], actionName: 'v_power_toggle', desired: 'toggle', label: 'Toggle power' },
-  { phrases: ['engines on', 'thrusters on'], actionName: 'v_power_toggle_thrusters', desired: 'on', label: 'Engines on' },
-  { phrases: ['engines off', 'thrusters off'], actionName: 'v_power_toggle_thrusters', desired: 'off', label: 'Engines off' },
-  { phrases: ['shields on'], actionName: 'v_power_toggle_shields', desired: 'on', label: 'Shields on' },
-  { phrases: ['shields off'], actionName: 'v_power_toggle_shields', desired: 'off', label: 'Shields off' },
-  { phrases: ['weapons on'], actionName: 'v_power_toggle_weapons', desired: 'on', label: 'Weapons on' },
-  { phrases: ['weapons off'], actionName: 'v_power_toggle_weapons', desired: 'off', label: 'Weapons off' },
+  { phrases: ['engines on', 'thrusters on'], actionName: 'v_power_toggle_thrusters', desired: 'on', label: 'Engines on', soundEvent: 'engines_toggle' },
+  { phrases: ['engines off', 'thrusters off'], actionName: 'v_power_toggle_thrusters', desired: 'off', label: 'Engines off', soundEvent: 'engines_toggle' },
+  { phrases: ['shields on'], actionName: 'v_power_toggle_shields', desired: 'on', label: 'Shields on', soundEvent: 'shields_toggle' },
+  { phrases: ['shields off'], actionName: 'v_power_toggle_shields', desired: 'off', label: 'Shields off', soundEvent: 'shields_toggle' },
+  { phrases: ['weapons on'], actionName: 'v_power_toggle_weapons', desired: 'on', label: 'Weapons on', soundEvent: 'weapons_toggle' },
+  { phrases: ['weapons off'], actionName: 'v_power_toggle_weapons', desired: 'off', label: 'Weapons off', soundEvent: 'weapons_toggle' },
   { phrases: ['master mode scm', 'scm mode', 'combat mode', 'switch to scm'], actionName: 'v_master_mode_set_scm', desired: 'on', label: 'Master mode SCM', soundEvent: 'mode_combat' },
-  { phrases: ['master mode nav', 'nav mode', 'navigation mode', 'switch to nav'], actionName: 'v_master_mode_set_nav', desired: 'on', label: 'Master mode NAV', soundEvent: 'mode_nav' },
-  { phrases: ['stealth mode', 'master mode stealth'], actionName: 'v_master_mode_set_stealth', desired: 'on', label: 'Master mode stealth' },
+  { phrases: ['master mode nav', 'nav mode', 'navigation mode', 'switch to nav'], actionName: 'v_master_mode_set_nav', desired: 'on', label: 'Master mode NAV', soundEvent: 'mode_utility' },
+  { phrases: ['stealth mode', 'master mode stealth'], actionName: 'v_master_mode_set_stealth', desired: 'on', label: 'Master mode stealth', soundEvent: 'mode_stealth' },
   { phrases: ['mining mode'], actionName: 'v_operator_mode_cycle_forward', desired: 'toggle', label: 'Mining mode', soundEvent: 'mode_mining' },
   { phrases: ['salvage mode'], actionName: 'v_operator_mode_cycle_forward', desired: 'toggle', label: 'Salvage mode', soundEvent: 'mode_salvage' },
   { phrases: ['scanning mode', 'scan mode', 'scanner mode'], actionName: 'v_operator_mode_cycle_forward', desired: 'toggle', label: 'Scanning mode' },
   { phrases: ['quantum mode', 'quantum navigation'], actionName: 'v_operator_mode_cycle_forward', desired: 'toggle', label: 'Quantum mode' },
   { phrases: ['open starmap', 'starmap', 'open map', 'mobiglas', 'mobiglass', 'comms'], actionName: 'mobiglas', desired: 'toggle', label: 'Open Starmap', soundEvent: 'starmap_open' },
-  { phrases: ['vtol', 'toggle vtol'], actionName: 'v_vtol_toggle', desired: 'toggle', label: 'Toggle VTOL' },
-  { phrases: ['couple', 'decouple', 'coupled', 'decoupled'], actionName: 'v_ifcs_vector_decoupling_toggle', desired: 'toggle', label: 'Coupled / Decoupled' },
-  { phrases: ['cruise control', 'cruise'], actionName: 'v_ifcs_cruise_control_toggle', desired: 'toggle', label: 'Cruise control' },
+  { phrases: ['vtol', 'toggle vtol'], actionName: 'v_vtol_toggle', desired: 'toggle', label: 'Toggle VTOL', soundEvent: 'vtol_toggle' },
+  { phrases: ['couple', 'decouple', 'coupled', 'decoupled'], actionName: 'v_ifcs_vector_decoupling_toggle', desired: 'toggle', label: 'Coupled / Decoupled', soundEvent: 'decoupled_toggle' },
+  { phrases: ['cruise control', 'cruise'], actionName: 'v_ifcs_cruise_control_toggle', desired: 'toggle', label: 'Cruise control', soundEvent: 'cruise_toggle' },
   { phrases: ['space brake', 'spacebrake'], actionName: 'v_ifcs_space_brake', desired: 'toggle', label: 'Space brake' },
   { phrases: ['esp', 'toggle esp'], actionName: 'v_ifcs_esp_toggle', desired: 'toggle', label: 'ESP' },
   { phrases: ['g safe', 'gsafe', 'g-safe'], actionName: 'v_ifcs_gsafe_toggle', desired: 'toggle', label: 'G-Safe' },
-  { phrases: ['speed limiter', 'limiter'], actionName: 'v_ifcs_speed_limiter_toggle', desired: 'toggle', label: 'Speed limiter' },
+  { phrases: ['speed limiter', 'limiter'], actionName: 'v_ifcs_speed_limiter_toggle', desired: 'toggle', label: 'Speed limiter', soundEvent: 'speed_limiter' },
   { phrases: ['night vision', 'nvg'], actionName: 'v_light_amplification_toggle', desired: 'toggle', label: 'Night Vision' },
   { phrases: ['request docking', 'request landing', 'call atc', 'docking permission', 'docking clearance'], actionName: 'v_docking_request', desired: 'toggle', label: 'Request docking', soundEvent: 'docking_request' },
-  { phrases: ['spool quantum', 'spool jump', 'spool drive'], actionName: 'v_quantum_spool', desired: 'on', label: 'Spool quantum', soundEvent: 'quantum_spooling' },
-  { phrases: ['engage jump', 'engage quantum', 'punch it', 'quantum jump'], actionName: 'v_quantum_engage', desired: 'on', label: 'Engage quantum', soundEvent: 'quantum_engaged' },
+  { phrases: ['spool quantum', 'spool jump', 'spool drive'], actionName: 'v_quantum_spool', desired: 'on', label: 'Spool quantum', soundEvent: 'quantum_spool' },
+  { phrases: ['engage jump', 'engage quantum', 'punch it', 'quantum jump', 'jump'], actionName: 'v_quantum_engage', desired: 'on', label: 'Engage quantum', soundEvent: 'quantum_engaged' },
   { phrases: ['cancel jump', 'abort jump', 'cancel quantum'], actionName: 'v_quantum_abort', desired: 'off', label: 'Cancel quantum' },
-  { phrases: ['ping radar', 'radar ping', 'ping'], actionName: 'v_radar_ping', desired: 'toggle', label: 'Radar ping' },
-  { phrases: ['status report', 'status', 'report'], query: 'status', label: 'Status report' },
+  { phrases: ['ping radar', 'radar ping', 'ping'], actionName: 'v_radar_ping', desired: 'toggle', label: 'Radar ping', soundEvent: 'radar_ping' },
+  { phrases: ['toggle engines', 'engines', 'thrusters'], actionName: 'v_power_toggle_thrusters', desired: 'toggle', label: 'Toggle engines', soundEvent: 'engines_toggle' },
+  { phrases: ['toggle shields'], actionName: 'v_power_toggle_shields', desired: 'toggle', label: 'Toggle shields', soundEvent: 'shields_toggle' },
+  { phrases: ['toggle weapons'], actionName: 'v_power_toggle_weapons', desired: 'toggle', label: 'Toggle weapons', soundEvent: 'weapons_toggle' },
+  { phrases: ['match target speed', 'match speed', 'match velocity'], actionName: 'v_ifcs_match_target_speed', desired: 'toggle', label: 'Match target speed', soundEvent: 'match_target_speed' },
+  { phrases: ['gimbal mode', 'toggle gimbals', 'gimbals'], actionName: 'v_weapon_gimbal_cycle', desired: 'toggle', label: 'Gimbal mode', soundEvent: 'gimbal_mode' },
+  { phrases: ['ship lock', 'lock ship', 'lock the ship'], actionName: 'v_toggle_all_doorlocks', desired: 'on', label: 'Ship lock', soundEvent: 'ship_lock' },
+  { phrases: ['scan target', 'scan', 'scan that'], actionName: 'v_scan_target', desired: 'toggle', label: 'Scan target', soundEvent: 'scan_target' },
+  { phrases: ['utility mode', 'nav utility'], actionName: 'v_master_mode_set_nav', desired: 'on', label: 'Utility mode', soundEvent: 'mode_utility' },
+  { phrases: ['eject', 'eject eject', 'punch out'], actionName: 'v_eject', desired: 'toggle', label: 'Eject', soundEvent: 'eject_warning' },
+  { phrases: ['self destruct', 'self-destruct'], actionName: 'v_self_destruct', desired: 'toggle', label: 'Self destruct', soundEvent: 'self_destruct' },
+  { phrases: ['missile mode', 'missiles'], actionName: 'v_weapon_missile_mode', desired: 'toggle', label: 'Missile mode', soundEvent: 'mode_missile' },
+  { phrases: ['fire missiles', 'launch missiles', 'fire missile'], actionName: 'v_weapon_launch_missile', desired: 'toggle', label: 'Fire missiles', soundEvent: 'fire_missiles' },
+  { phrases: ['target nearest hostile', 'target hostile', 'nearest hostile'], actionName: 'v_target_cycle_hostile', desired: 'toggle', label: 'Target nearest hostile', soundEvent: 'target_nearest_hostile' },
+  { phrases: ['target reticle', 'target under reticle', 'target that'], actionName: 'v_target_under_reticle', desired: 'toggle', label: 'Target reticle', soundEvent: 'target_reticle' },
+  { phrases: ['cycle target', 'next target', 'target cycle'], actionName: 'v_target_cycle_all', desired: 'toggle', label: 'Cycle target', soundEvent: 'target_cycle' },
+  { phrases: ['pin target', 'target pin'], actionName: 'v_target_pin', desired: 'toggle', label: 'Pin target', soundEvent: 'target_pin' },
+  { phrases: ['power to shields', 'power shields'], actionName: 'power_allocate', desired: 'toggle', label: 'Power to shields', soundEvent: 'power_shields' },
+  { phrases: ['power to weapons', 'power weapons'], actionName: 'power_allocate', desired: 'toggle', label: 'Power to weapons', soundEvent: 'power_weapons' },
+  { phrases: ['power to engines', 'power engines'], actionName: 'power_allocate', desired: 'toggle', label: 'Power to engines', soundEvent: 'power_engines' },
+  { phrases: ['shields front', 'front shields', 'focus front shields'], actionName: 'v_shield_focus_front', desired: 'toggle', label: 'Shield focus front', soundEvent: 'shield_focus_front' },
+  { phrases: ['shields rear', 'rear shields', 'back shields', 'focus rear shields'], actionName: 'v_shield_focus_rear', desired: 'toggle', label: 'Shield focus rear', soundEvent: 'shield_focus_rear' },
+  { phrases: ['reset shields', 'shield reset', 'balance shields'], actionName: 'v_shield_reset', desired: 'toggle', label: 'Shield reset', soundEvent: 'shield_reset' },
+  { phrases: ['countermeasures', 'launch countermeasures', 'flares', 'noise'], actionName: 'v_weapon_countermeasure_burst', desired: 'toggle', label: 'Countermeasures', soundEvent: 'countermeasures' },
+  { phrases: ['flashlight', 'toggle flashlight'], actionName: 'v_flashlight', desired: 'toggle', label: 'Flashlight', soundEvent: 'helmet_flashlight' },
+  { phrases: ['helmet', 'toggle helmet', 'visor', 'toggle visor'], actionName: 'v_helmet_toggle', desired: 'toggle', label: 'Helmet', soundEvent: 'helmet_visor_toggle' },
+  { phrases: ['medpen', 'med pen', 'use medpen'], actionName: 'v_medpen', desired: 'toggle', label: 'MedPen', soundEvent: 'helmet_medpen' },
+  { phrases: ['status report', 'status', 'report'], query: 'status', label: 'Status report', soundEvent: 'status_report' },
   { phrases: ['fuel check', 'fuel status', 'fuel'], query: 'fuel', label: 'Fuel check' },
   { phrases: ['shield status', 'shields', 'shield check'], query: 'shields', label: 'Shield status' },
   { phrases: ['crime stat', 'crimestat', 'wanted level'], query: 'crimestat', label: 'CrimeStat' },
@@ -62,7 +88,7 @@ export const COMMAND_CATALOG: CommandSpec[] = [
   { phrases: ['quantum status', 'quantum check', 'jump status'], query: 'quantum', label: 'Quantum status' },
   { phrases: ['where am i', 'location', 'current location'], query: 'location', label: 'Location' },
   { phrases: ['contract', 'mission', 'current contract'], query: 'contract', label: 'Contract' },
-  { phrases: ['next stop', 'itinerary', 'next waypoint'], query: 'itinerary', label: 'Next stop' }
+  { phrases: ['next stop', 'itinerary', 'next waypoint'], query: 'itinerary', label: 'Next stop', soundEvent: 'itinerary_next' }
 ]
 
 export function normalizeSpeech(text: string): string {
@@ -109,7 +135,7 @@ export function parsePowerIntent(text: string): PowerIntent | null {
 }
 
 function commandFromSpec(spec: CommandSpec, phrase: string): ParsedCommand {
-  if (spec.query) return { kind: 'query', phrase, query: spec.query, label: spec.label }
+  if (spec.query) return { kind: 'query', phrase, query: spec.query, label: spec.label, soundEvent: spec.soundEvent }
   return {
     kind: 'action',
     phrase,
@@ -120,12 +146,40 @@ function commandFromSpec(spec: CommandSpec, phrase: string): ParsedCommand {
   }
 }
 
-export function parseCommand(utterance: string, keyphrase: string, requireKeyphrase: boolean): ParsedCommand | null {
+export function parseCommand(
+  utterance: string,
+  keyphrase: string,
+  requireKeyphrase: boolean,
+  options?: { armed?: boolean }
+): ParsedCommand | null {
   const spoken = normalizeSpeech(utterance)
+  if (options?.armed) {
+    if (isMarkExecute(spoken) || isMarkExecute(stripKeyphrase(utterance, keyphrase).rest)) {
+      return { kind: 'companion', phrase: spoken, companion: 'wake', label: 'Mark execute', soundEvent: 'mark_executed' }
+    }
+    if (isMarkCancel(spoken) || isMarkCancel(stripKeyphrase(utterance, keyphrase).rest)) {
+      return { kind: 'companion', phrase: spoken, companion: 'wake', label: 'Mark cancel', soundEvent: 'mark_canceled' }
+    }
+  }
+
   const stripped = stripKeyphrase(utterance, keyphrase)
-  if (requireKeyphrase && !stripped.matched) return null
+  if (requireKeyphrase && !stripped.matched && !options?.armed) return null
   const rest = stripped.matched ? stripped.rest : spoken
-  if (!rest) return { kind: 'unknown', phrase: '' }
+  if (!rest) return { kind: 'companion', phrase: '', companion: 'wake', label: 'Wake', soundEvent: 'wake_summon' }
+
+  if (/^(quiet|be quiet|silence)$/.test(rest)) {
+    return { kind: 'companion', phrase: rest, companion: 'quiet', label: 'Quiet', soundEvent: 'quiet_mode' }
+  }
+  if (/^(talk to me|resume chatter|chat with me)$/.test(rest)) {
+    return { kind: 'companion', phrase: rest, companion: 'chatter_resume', label: 'Talk to me', soundEvent: 'chatter_resume' }
+  }
+
+  const mark = stripOnMyMark(rest)
+  if (mark.armed) {
+    const inner = parseCommand(mark.rest, keyphrase, false)
+    if (!inner || inner.kind === 'unknown') return { kind: 'unknown', phrase: rest }
+    return { kind: 'arm', phrase: rest, label: inner.label ?? mark.rest, soundEvent: 'mark_armed', armedCommand: inner }
+  }
 
   const power = parsePowerIntent(rest)
   if (power) {
@@ -135,7 +189,7 @@ export function parseCommand(utterance: string, keyphrase: string, requireKeyphr
       actionName: 'power_allocate',
       label: power.kind === 'balance' ? 'Balance power' : `Power ${power.kind} ${power.system ?? ''}`.trim(),
       power,
-      soundEvent: power.kind === 'balance' ? 'power_balance' : power.system === 'shields' && power.kind === 'max' ? 'power_shields_max' : power.system === 'engines' && power.kind === 'max' ? 'power_engines_max' : power.system === 'weapons' && power.kind === 'max' ? 'power_weapons_max' : 'power_adjust'
+      soundEvent: power.kind === 'balance' ? 'power_reset' : power.system === 'shields' ? 'power_shields' : power.system === 'engines' ? 'power_engines' : power.system === 'weapons' ? 'power_weapons' : 'ack_generic'
     }
   }
 
@@ -161,9 +215,15 @@ export function parseCommand(utterance: string, keyphrase: string, requireKeyphr
   return { kind: 'unknown', phrase: rest }
 }
 
-export function grammarPhrases(keyphrase: string): string[] {
-  const wake = keyphrase.trim() || 'Computer'
+export function grammarPhrases(keyphrase: string, armed = false): string[] {
+  const wake = keyphrase.trim() || 'Netty'
   const phrases = new Set<string>()
+  if (armed) {
+    for (const phrase of ['mark', 'go', 'execute', 'do it', 'now', 'cancel', 'stand down', 'belay that', 'abort']) {
+      phrases.add(phrase)
+      phrases.add(`${wake} ${phrase}`)
+    }
+  }
   for (const spec of COMMAND_CATALOG) {
     for (const phrase of spec.phrases) {
       phrases.add(phrase)
@@ -185,10 +245,29 @@ export function grammarPhrases(keyphrase: string): string[] {
     'reset power',
     'power up the ship',
     'drop the gear',
-    'pop the doors'
+    'pop the doors',
+    'quiet',
+    'talk to me',
+    'status report',
+    'next stop',
+    'flashlight',
+    'helmet',
+    'medpen',
+    'jump on my mark',
+    'drop gear on my mark',
+    'gear up on my mark',
+    'combat mode on my mark',
+    'stealth mode on my mark',
+    'fire missiles on my mark',
+    'open doors on my mark',
+    'request landing on my mark'
   ]) {
     phrases.add(extra)
     phrases.add(`${wake} ${extra}`)
+  }
+  for (const spec of COMMAND_CATALOG) {
+    phrases.add(`${spec.phrases[0]} on my mark`)
+    phrases.add(`${wake} ${spec.phrases[0]} on my mark`)
   }
   return [...phrases]
 }

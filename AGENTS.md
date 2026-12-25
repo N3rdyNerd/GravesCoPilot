@@ -1,6 +1,6 @@
 # Agents
 
-GravesCoPilot is an Electron + React + TypeScript desktop app. Read
+O.R.B.I.T. CoPilot is an Electron + React + TypeScript desktop app. Read
 `README.md` before changing telemetry, layouts, or voice commands.
 
 - Keep the Telemetry Service, Co-Pilot Voice Provider, and Layout/State Store

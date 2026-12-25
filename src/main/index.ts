@@ -18,6 +18,8 @@ import { ConfigStore } from './config-store'
 import { fireVoiceAttack, readClip, scanSoundPack } from './soundpack'
 import { SpeechListener } from './speech'
 import { TelemetryService } from './telemetry-service'
+import { NettyPack } from './voice-pack'
+import { APP_NAME } from '../shared/branding'
 import { formatEventLog, pushLog, type EventLogEntry } from '../shared/event-log'
 import type { SpeechEvent } from '../shared/speech-events'
 
@@ -27,8 +29,10 @@ let tray: Tray | null = null
 let store: ConfigStore
 let telemetry: TelemetryService
 const speech = new SpeechListener()
+const nettyPack = new NettyPack()
 let pttDown = false
 let eventLog: EventLogEntry[] = []
+let speechArmed = false
 
 function recordLog(kind: EventLogEntry['kind'], message: string): void {
   eventLog = pushLog(eventLog, { at: Date.now(), kind, message })
@@ -55,7 +59,7 @@ function createCockpit(): void {
     minWidth: 1100,
     minHeight: 720,
     backgroundColor: '#070b12',
-    title: 'GravesCoPilot',
+    title: APP_NAME,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -147,6 +151,7 @@ function startSpeech(): void {
       if (!pttDown && config.triggerMode === 'ptt') return
       void telemetry.handleUtterance(text, source).then((parsed) => {
         recordLog('parser', `${text} → ${parsed.message}`)
+        syncSpeechArmed()
       })
     },
     (event: SpeechEvent) => {
@@ -157,12 +162,13 @@ function startSpeech(): void {
     },
     (status) => {
       broadcast('voice:speech', status)
-      if (status.state === 'listening') broadcast('voice:phase', 'listening' satisfies VoicePhase)
+      if (status.state === 'listening') broadcast('voice:phase', (speechArmed ? 'armed' : 'listening') satisfies VoicePhase)
       if (status.state === 'starting') broadcast('voice:phase', 'starting' satisfies VoicePhase)
       if (status.state === 'error') broadcast('voice:phase', 'error' satisfies VoicePhase)
       if (status.state === 'stopped') broadcast('voice:phase', 'idle' satisfies VoicePhase)
       recordLog('mic', `${status.state}: ${status.message}`)
-    }
+    },
+    speechArmed
   )
   if (result.state === 'error') recordLog('mic', result.message)
 }
@@ -170,7 +176,7 @@ function startSpeech(): void {
 function createTray(): void {
   const icon = nativeImage.createEmpty()
   tray = new Tray(icon)
-  tray.setToolTip('GravesCoPilot')
+  tray.setToolTip(APP_NAME)
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Show cockpit', click: () => cockpit?.show() },
@@ -204,6 +210,7 @@ function bindIpc(): void {
     broadcast('voice:phase', 'triggered' satisfies VoicePhase)
     const result = await telemetry.handleUtterance(payload.text, payload.source)
     recordLog('parser', `${payload.text} → ${result.message}`)
+    syncSpeechArmed()
     return result
   })
   ipcMain.handle('voice:restart', () => {
@@ -267,6 +274,10 @@ function bindIpc(): void {
     if (!root) throw new Error('No sound pack folder selected.')
     return readClip(root, file)
   })
+  ipcMain.handle('netty:status', () => nettyPack.reload())
+  ipcMain.handle('netty:pick', (_event, slot: string) => nettyPack.pick(slot))
+  ipcMain.handle('netty:read', (_event, file: string) => nettyPack.read(file))
+  ipcMain.handle('voice:mark', () => telemetry.markState())
   ipcMain.handle('soundpack:voiceattack', (_event, command: string) => {
     fireVoiceAttack(store.get().voiceAttackPath, command)
   })
@@ -280,13 +291,25 @@ app.whenReady().then(() => {
   telemetry.on('actions', (actions) => broadcast('telemetry:actions', actions))
   telemetry.on('speak', (payload: string | { text: string; soundEvent?: string }) => {
     const text = typeof payload === 'string' ? payload : payload.text
-    const soundEvent = typeof payload === 'string' ? 'command_ack' : payload.soundEvent ?? 'command_ack'
+    const soundEvent = typeof payload === 'string' ? 'ack_generic' : payload.soundEvent ?? 'ack_generic'
     broadcast('voice:phase', 'speaking' satisfies VoicePhase)
     broadcast('voice:speak', { text, soundEvent })
   })
   telemetry.on('callout', (event) => {
     broadcast('voice:callout', event)
     broadcast('voice:phase', 'speaking' satisfies VoicePhase)
+  })
+  telemetry.on('mark', (payload) => {
+    recordLog('parser', `On My Mark ${payload.transition}${payload.label ? ` · ${payload.label}` : ''}`)
+    broadcast('voice:mark', payload)
+    broadcast('voice:phase', (payload.armed ? 'armed' : 'listening') satisfies VoicePhase)
+    syncSpeechArmed()
+  })
+  telemetry.on('voice-phase', (phase: VoicePhase) => broadcast('voice:phase', phase))
+  telemetry.on('config-patch', (patch: Partial<AppConfig>) => {
+    const next = store.update(patch)
+    telemetry.applyConfig(next)
+    broadcast('config:state', next)
   })
 
   bindIpc()
@@ -303,6 +326,13 @@ app.on('will-quit', () => {
   speech.stop()
   telemetry.stop()
 })
+
+function syncSpeechArmed(): void {
+  const armed = telemetry.markState().armed
+  if (armed === speechArmed) return
+  speechArmed = armed
+  startSpeech()
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

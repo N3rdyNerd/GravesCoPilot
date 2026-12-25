@@ -26,7 +26,28 @@ export const FALLBACK_ACTIONS: TriggerableAction[] = [
   { actionName: 'v_docking_request', category: 'spaceship_docking', holdable: false },
   { actionName: 'v_quantum_spool', category: 'spaceship_quantum', holdable: false },
   { actionName: 'v_quantum_engage', category: 'spaceship_quantum', holdable: false },
-  { actionName: 'v_radar_ping', category: 'spaceship_radar', holdable: false }
+  { actionName: 'v_radar_ping', category: 'spaceship_radar', holdable: false },
+  { actionName: 'v_quantum_abort', category: 'spaceship_quantum', holdable: false },
+  { actionName: 'v_ifcs_cruise_control_toggle', category: 'spaceship_ifcs', holdable: false },
+  { actionName: 'v_ifcs_speed_limiter_toggle', category: 'spaceship_ifcs', holdable: false },
+  { actionName: 'v_ifcs_match_target_speed', category: 'spaceship_ifcs', holdable: false },
+  { actionName: 'v_weapon_gimbal_cycle', category: 'spaceship_weapons', holdable: false },
+  { actionName: 'v_scan_target', category: 'spaceship_radar', holdable: false },
+  { actionName: 'v_eject', category: 'spaceship_general', holdable: false },
+  { actionName: 'v_self_destruct', category: 'spaceship_general', holdable: false },
+  { actionName: 'v_weapon_missile_mode', category: 'spaceship_weapons', holdable: false },
+  { actionName: 'v_weapon_launch_missile', category: 'spaceship_weapons', holdable: false },
+  { actionName: 'v_target_cycle_hostile', category: 'spaceship_targeting', holdable: false },
+  { actionName: 'v_target_under_reticle', category: 'spaceship_targeting', holdable: false },
+  { actionName: 'v_target_cycle_all', category: 'spaceship_targeting', holdable: false },
+  { actionName: 'v_target_pin', category: 'spaceship_targeting', holdable: false },
+  { actionName: 'v_shield_focus_front', category: 'spaceship_shields', holdable: false },
+  { actionName: 'v_shield_focus_rear', category: 'spaceship_shields', holdable: false },
+  { actionName: 'v_shield_reset', category: 'spaceship_shields', holdable: false },
+  { actionName: 'v_weapon_countermeasure_burst', category: 'spaceship_weapons', holdable: false },
+  { actionName: 'v_flashlight', category: 'player', holdable: false },
+  { actionName: 'v_helmet_toggle', category: 'player', holdable: false },
+  { actionName: 'v_medpen', category: 'player', holdable: false }
 ]
 
 export const ACTION_LABELS: Record<string, string> = {

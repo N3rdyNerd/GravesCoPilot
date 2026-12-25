@@ -1,5 +1,5 @@
 appId: com.gravescollective.copilot
-productName: GravesCoPilot
+productName: O.R.B.I.T. CoPilot
 copyright: Copyright © 2026 Graves Collective
 directories:
   output: dist
@@ -16,6 +16,8 @@ extraResources:
     to: speech
   - from: LICENSE-CIG.txt
     to: LICENSE-CIG.txt
+  - from: resources/voice-packs/netty
+    to: voice-packs/netty
 asarUnpack:
   - proto/**/*
   - src/speech/**/*
@@ -24,10 +26,10 @@ win:
     - target: nsis
       arch:
         - x64
-  artifactName: GravesCoPilot-Setup.${ext}
+  artifactName: ORBIT-CoPilot-Setup.${ext}
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
-  artifactName: GravesCoPilot-Setup.exe
-  shortcutName: GravesCoPilot
+  artifactName: ORBIT-CoPilot-Setup.exe
+  shortcutName: O.R.B.I.T. CoPilot
 publish: null

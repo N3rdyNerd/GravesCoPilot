@@ -28,12 +28,14 @@ function OverlayApp() {
     })
     const offVoice = window.graves.onVoicePhase(setVoicePhase)
     const offSpeak = window.graves.onSpeak(() => setVoicePhase('speaking'))
+    const offMark = window.graves.onMark((next) => setVoicePhase(next.armed ? 'armed' : 'listening'))
     return () => {
       offState()
       offOverlay()
       offConfig()
       offVoice()
       offSpeak()
+      offMark()
     }
   }, [])
 
@@ -41,8 +43,13 @@ function OverlayApp() {
   return (
     <div className={`hud ${locked ? 'locked' : 'unlocked'} ${hazardActive(state) ? 'hazard' : ''}`}>
       <div className="hud-bar">
-        <strong>GRAVES HUD</strong>
-        <VoiceOrb phase={voicePhase} compact keyphrase={config?.keyphrase} />
+        <strong>O.R.B.I.T. HUD</strong>
+        <VoiceOrb
+          phase={voicePhase}
+          compact
+          keyphrase={config?.keyphrase}
+          forefront={voicePhase === 'listening' || voicePhase === 'speaking' || voicePhase === 'armed' || voicePhase === 'summoned'}
+        />
         <span>{state?.context ?? '—'}</span>
         <span>{state?.vehicle?.name ?? 'No ship'}</span>
         <button

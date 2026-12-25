@@ -1,6 +1,10 @@
 import { EventEmitter } from 'node:events'
 import { CalloutEngine } from '../shared/copilot/callouts'
 import { operatorModeForLabel, parseCommand, resolveActionName, shouldTriggerToggle, speakQuery } from '../shared/copilot/commands'
+import { ChatterEngine } from '../shared/chatter'
+import { isMarkCancel, isMarkExecute, markExpired, type ArmedMark } from '../shared/on-my-mark'
+import { QuantumEtaEngine } from '../shared/quantum-eta'
+import type { ParsedCommand } from '../shared/types'
 import { balancePower, giveRemaining, halfPower, maxPower, setShare, type PowerAllocation, type PowerIntent } from '../shared/power'
 import { emptyState, normalizeFrame } from '../shared/telemetry/normalize'
 import { SimulatorEngine, type SimulatorControls } from '../shared/simulator/engine'
@@ -28,6 +32,12 @@ export class TelemetryService extends EventEmitter {
   private callouts: CalloutEngine
   private lastContract: unknown = null
   private commandedAllocation: PowerAllocation = balancePower()
+  private quantumEta = new QuantumEtaEngine()
+  private chatter = new ChatterEngine()
+  private armed: ArmedMark | null = null
+  private armedCommand: ParsedCommand | null = null
+  private markTimer: NodeJS.Timeout | null = null
+  private greeted = false
 
   constructor(config: AppConfig) {
     super()
@@ -49,7 +59,13 @@ export class TelemetryService extends EventEmitter {
     this.config = config
     this.callouts.thresholds = config.thresholds
     this.callouts.verbosity = config.verbosity
+    this.chatter.setMuted(config.chatterMuted)
     if (restart) this.start()
+  }
+
+  markState(): { armed: boolean; label: string | null; remainingMs: number } {
+    if (!this.armed) return { armed: false, label: null, remainingMs: 0 }
+    return { armed: true, label: this.armed.label, remainingMs: Math.max(0, this.armed.timeoutMs - (Date.now() - this.armed.armedAt)) }
   }
 
   start(): void {
@@ -64,6 +80,8 @@ export class TelemetryService extends EventEmitter {
   stop(): void {
     if (this.simTimer) clearInterval(this.simTimer)
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+    this.clearMark()
+    this.quantumEta.reset()
     this.simTimer = null
     this.reconnectTimer = null
     this.client?.close()
@@ -137,26 +155,84 @@ export class TelemetryService extends EventEmitter {
   }
 
   async handleUtterance(text: string, source: 'speech' | 'typed' | 'ptt'): Promise<{ spoken?: string; message: string; soundEvent?: string }> {
-    const requireKeyphrase = source === 'speech' && this.config.triggerMode !== 'ptt'
-    const effective = parseCommand(text, this.config.keyphrase, requireKeyphrase)
+    if (this.armed && markExpired(this.armed)) this.disarmMark('timeout')
+
+    if (this.armed) {
+      if (isMarkExecute(text) || isMarkExecute(text.replace(new RegExp(`^${this.config.keyphrase}\\s*`, 'i'), ''))) {
+        const pending = this.armedCommand
+        this.clearMark()
+        this.emit('mark', { armed: false, transition: 'executed', label: pending?.label ?? null })
+        this.emit('speak', { text: 'Mark.', soundEvent: 'mark_executed' })
+        if (pending) await this.executeParsed(pending)
+        return { spoken: 'Mark.', message: `On My Mark executed: ${pending?.label ?? 'action'}`, soundEvent: 'mark_executed' }
+      }
+      if (isMarkCancel(text) || isMarkCancel(text.replace(new RegExp(`^${this.config.keyphrase}\\s*`, 'i'), ''))) {
+        this.disarmMark('canceled')
+        return { spoken: 'Standing down.', message: 'On My Mark canceled.', soundEvent: 'mark_canceled' }
+      }
+    }
+
+    const requireKeyphrase = source === 'speech' && this.config.triggerMode !== 'ptt' && !this.armed
+    const effective = parseCommand(text, this.config.keyphrase, requireKeyphrase, { armed: Boolean(this.armed) })
 
     if (!effective) return { message: 'Ignored: keyphrase not heard.' }
-    if (effective.kind === 'unknown') return { spoken: 'Command not recognized.', message: `Unknown command: ${effective.phrase}` }
+    if (effective.kind === 'unknown') {
+      this.emit('speak', { text: 'Command not recognized.', soundEvent: 'command_unknown' })
+      return { spoken: 'Command not recognized.', message: `Unknown command: ${effective.phrase}`, soundEvent: 'command_unknown' }
+    }
 
+    if (effective.kind === 'arm' && effective.armedCommand) {
+      this.armMark(effective)
+      return { spoken: 'On my mark.', message: `Armed: ${effective.label}. Say Mark or Go.`, soundEvent: 'mark_armed' }
+    }
+
+    if (effective.kind === 'companion') {
+      if (effective.companion === 'quiet') {
+        this.chatter.setMuted(true)
+        this.config = { ...this.config, chatterMuted: true }
+        this.emit('config-patch', { chatterMuted: true })
+        this.emit('speak', { text: 'Going quiet.', soundEvent: 'quiet_mode' })
+        return { spoken: 'Going quiet.', message: 'Chatter muted.', soundEvent: 'quiet_mode' }
+      }
+      if (effective.companion === 'chatter_resume') {
+        this.chatter.setMuted(false)
+        this.config = { ...this.config, chatterMuted: false }
+        this.emit('config-patch', { chatterMuted: false })
+        this.emit('speak', { text: 'I am here.', soundEvent: 'chatter_resume' })
+        return { spoken: 'I am here.', message: 'Chatter resumed.', soundEvent: 'chatter_resume' }
+      }
+      this.emit('speak', { text: 'Yes?', soundEvent: 'wake_summon' })
+      this.emit('voice-phase', 'summoned')
+      return { spoken: 'Yes?', message: 'Netty summoned.', soundEvent: 'wake_summon' }
+    }
+
+    return this.executeParsed(effective)
+  }
+
+  private async executeParsed(effective: ParsedCommand): Promise<{ spoken?: string; message: string; soundEvent?: string }> {
     if (effective.kind === 'query' && effective.query) {
       const spoken =
         effective.query === 'itinerary'
           ? nextStopSpeech(this.config.itinerary)
           : speakQuery(effective.query, this.state)
-      this.emit('speak', { text: spoken, soundEvent: 'command_ack' })
-      return { spoken, message: spoken, soundEvent: 'command_ack' }
+      const slot = effective.soundEvent ?? (effective.query === 'itinerary' ? 'itinerary_next' : 'status_report')
+      this.emit('speak', { text: spoken, soundEvent: slot })
+      return { spoken, message: spoken, soundEvent: slot }
+    }
+
+    if (effective.kind === 'action' && effective.actionName === 'power_allocate' && !effective.power) {
+      const system = /shield/i.test(effective.label ?? '') ? 'shields' : /weapon/i.test(effective.label ?? '') ? 'weapons' : 'engines'
+      const result = await this.applyPower({ kind: 'max', system })
+      const slot = system === 'shields' ? 'power_shields' : system === 'weapons' ? 'power_weapons' : 'power_engines'
+      this.emit('speak', { text: result.ok ? 'Acknowledged.' : result.message, soundEvent: slot })
+      return { spoken: 'Acknowledged.', message: result.message, soundEvent: slot }
     }
 
     if (effective.kind === 'action' && effective.power) {
       const result = await this.applyPower(effective.power)
       const spoken = result.ok ? 'Acknowledged.' : result.message
-      this.emit('speak', { text: spoken, soundEvent: effective.soundEvent ?? 'power_adjust' })
-      return { spoken, message: result.message, soundEvent: effective.soundEvent ?? 'power_adjust' }
+      this.emit('speak', { text: spoken, soundEvent: effective.soundEvent ?? 'power_reset' })
+      return { spoken, message: result.message, soundEvent: effective.soundEvent ?? 'power_reset' }
     }
 
     if (effective.kind === 'action' && effective.actionName) {
@@ -164,22 +240,47 @@ export class TelemetryService extends EventEmitter {
       if (operator) {
         const result = await this.switchOperatorMode(operator)
         const spoken = result.ok ? 'Acknowledged.' : result.message
-        this.emit('speak', { text: spoken, soundEvent: effective.soundEvent ?? 'command_ack' })
-        return { spoken, message: result.message, soundEvent: effective.soundEvent ?? 'command_ack' }
+        this.emit('speak', { text: spoken, soundEvent: effective.soundEvent ?? 'ack_generic' })
+        return { spoken, message: result.message, soundEvent: effective.soundEvent ?? 'ack_generic' }
       }
       const actionName = resolveActionName(effective.actionName, this.actions)
       if (!shouldTriggerToggle(actionName, effective.desired, this.state)) {
         const spoken = 'Already in that state.'
-        this.emit('speak', { text: spoken, soundEvent: 'command_ack' })
-        return { spoken, message: spoken, soundEvent: 'command_ack' }
+        this.emit('speak', { text: spoken, soundEvent: 'ack_generic' })
+        return { spoken, message: spoken, soundEvent: 'ack_generic' }
       }
       const result = await this.trigger(actionName)
       const spoken = result.ok ? 'Acknowledged.' : result.message
-      this.emit('speak', { text: spoken, soundEvent: effective.soundEvent ?? 'command_ack' })
-      return { spoken, message: result.message, soundEvent: effective.soundEvent ?? 'command_ack' }
+      this.emit('speak', { text: spoken, soundEvent: effective.soundEvent ?? 'ack_generic' })
+      return { spoken, message: result.message, soundEvent: effective.soundEvent ?? 'ack_generic' }
     }
 
     return { message: 'No action taken.' }
+  }
+
+  private armMark(command: ParsedCommand): void {
+    this.clearMark()
+    const timeoutMs = Math.max(10, this.config.markTimeoutSec) * 1000
+    this.armed = { phrase: command.phrase, label: command.label ?? command.phrase, armedAt: Date.now(), timeoutMs }
+    this.armedCommand = command.armedCommand ?? null
+    this.emit('mark', { armed: true, transition: 'armed', label: this.armed.label, timeoutMs })
+    this.emit('speak', { text: 'On my mark. Say mark or go.', soundEvent: 'mark_armed' })
+    this.emit('voice-phase', 'armed')
+    this.markTimer = setTimeout(() => this.disarmMark('timeout'), timeoutMs)
+  }
+
+  private disarmMark(reason: 'canceled' | 'timeout'): void {
+    const label = this.armed?.label ?? null
+    this.clearMark()
+    this.emit('mark', { armed: false, transition: reason, label })
+    this.emit('speak', { text: reason === 'timeout' ? 'Mark window expired.' : 'Standing down.', soundEvent: 'mark_canceled' })
+  }
+
+  private clearMark(): void {
+    if (this.markTimer) clearTimeout(this.markTimer)
+    this.markTimer = null
+    this.armed = null
+    this.armedCommand = null
   }
 
   private startSimulator(): void {
@@ -271,8 +372,19 @@ export class TelemetryService extends EventEmitter {
     this.emit('status', this.status)
 
     if (this.config.calloutsEnabled) {
-      const events = this.callouts.evaluate(this.state, now)
-      for (const event of events) this.emit('callout', event)
+      const events = [...this.callouts.evaluate(this.state, now), ...this.quantumEta.evaluate(this.state)]
+      for (const event of events) {
+        this.chatter.noteAlert(now)
+        this.emit('callout', event)
+      }
+    }
+
+    const chatter = this.chatter.evaluate(this.state, this.config.chatter, { armed: Boolean(this.armed), now })
+    if (chatter && this.config.calloutsEnabled && this.config.verbosity !== 'muted') this.emit('callout', chatter)
+
+    if (!this.greeted) {
+      this.greeted = true
+      this.emit('speak', { text: 'O.R.B.I.T. CoPilot online.', soundEvent: 'startup_greeting' })
     }
   }
 

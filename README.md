@@ -1,8 +1,8 @@
-# GravesCoPilot
+# O.R.B.I.T. CoPilot
 
-**Graves Collective Ship Co-Pilot** for Star Citizen Alpha 5.0.
+**Onboard Real-time Bridge & Interface Telemetry** for Star Citizen Alpha 5.0.
 
-GravesCoPilot is a Windows desktop MFD and voice co-pilot. It reads the game's
+O.R.B.I.T. CoPilot is a Windows desktop MFD and voice co-pilot. It reads the game's
 official local gRPC Telemetry API, draws a ship-agnostic cockpit, and can press
 non-combat ship controls through `TriggerGameAction`. Nothing is uploaded.
 
@@ -24,7 +24,7 @@ supported by Roberts Space Industries or Cloud Imperium Games.
    doors, power, and master-mode buttons to work.
 5. Set **Game Telemetry Debug Info** to **Yes** if you want the Performance
    module (FPS, GPU, VRAM, network).
-6. Click **Game Telemetry Passphrase** and paste it into GravesCoPilot
+6. Click **Game Telemetry Passphrase** and paste it into O.R.B.I.T. CoPilot
    **Settings**.
 7. Load into the universe. The main menu often accepts a connection and then
    sends no frames.
@@ -35,7 +35,7 @@ The service listens on `127.0.0.1:2942` by default. Every call sends:
 authorization: Bearer <passphrase>
 ```
 
-If GravesCoPilot cannot connect:
+If O.R.B.I.T. CoPilot cannot connect:
 
 | What you see | What to do |
 | --- | --- |
@@ -90,7 +90,7 @@ Layouts are stored separately for **Pilot**, **Turret**, and **On-Foot**. The
 app switches when telemetry context changes. **Pin layout** holds one canvas
 while you edit.
 
-**Export layout** copies JSON to the clipboard so a Graves Collective default
+**Export layout** copies JSON to the clipboard so an O.R.B.I.T. default
 can be shared with the crew. **Import layout** loads that JSON back.
 
 Starter modules:
@@ -132,13 +132,13 @@ so it does not chatter. Verbosity is **Full Co-Pilot**, **Critical Only**, or
 
 ### Custom wake keyphrase
 
-Pick any wake word in Settings. The default is `Computer`. Examples:
+Pick any wake word in Settings. The default is `Netty`. Examples:
 
-- `Computer, landing gear up`
-- `Nettie, gear down`
-- `Computer, fuel check`
-- `Nettie, shield status`
-- `Computer, crime stat`
+- `Netty, landing gear up`
+- `Netty, gear down`
+- `Netty, fuel check`
+- `Netty, shield status`
+- `Netty, jump on my mark`
 
 Trigger modes:
 
@@ -187,9 +187,17 @@ Windows installer (on Windows, or a CI Windows runner):
 npm run dist
 ```
 
-That writes `dist/GravesCoPilot-Setup.exe`.
+That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
+
+### 0.1.0-alpha.7
+
+- The app is now O.R.B.I.T. CoPilot. The Windows installer is `ORBIT-CoPilot-Setup.exe` and upgrades the previous GravesCoPilot install.
+- Netty is the default wake word and built-in voice pack: 88 slots and 285 clips ship inside the installer. Custom HCS folders stay optional. Missing clips fall back to Windows TTS.
+- The cockpit centers a holographic Netty orb that comes forward while listening, speaking, or waiting On My Mark.
+- Quantum jumps call out long transit and the 5 / 3 / 2 / 1 minute and 30 / 10 second marks. Simulator Mode can scrub ETA and force an interdiction.
+- Say an action followed by “on my mark”, then Mark or Go. Quiet and talk-to-me control contextual chatter.
 
 ### 0.1.0-alpha.6
 
@@ -213,5 +221,5 @@ That writes `dist/GravesCoPilot-Setup.exe`.
 
 ## License
 
-GravesCoPilot original code is Apache-2.0. The vendored CIG `.proto` files
+O.R.B.I.T. CoPilot original code is Apache-2.0. The vendored CIG `.proto` files
 remain under the Star Citizen Developer Terms and Licence. See `NOTICE`.
