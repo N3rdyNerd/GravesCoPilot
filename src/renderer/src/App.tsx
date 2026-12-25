@@ -65,6 +65,9 @@ export function App() {
   const lastMismatch = useRef('')
   const whisperMic = useRef(new WhisperMic())
   const [whisperStatus, setWhisperStatus] = useState<{ ready: boolean; downloading: boolean; progress: number; message: string } | null>(null)
+  const [micLevel, setMicLevel] = useState(0)
+  const [micDevices, setMicDevices] = useState<MediaDeviceInfo[]>([])
+  const [whisperTest, setWhisperTest] = useState('')
 
   useEffect(() => {
     void window.graves.getConfig().then((next) => {
@@ -119,6 +122,11 @@ export function App() {
       window.graves.onConfig((next) => {
         setConfig({ ...next, layouts: ensureTrackerModules(next.layouts) })
         applyAppearance(next.theme, next.reducedMotion)
+        void window.graves.getWhisperListen().then((listening) => {
+          if (!listening) return
+          whisperMic.current.stop()
+          void syncWhisperMic(true, whisperMic.current, async () => next, setMicLevel)
+        })
       }),
       window.graves.onVoicePhase(setVoicePhase),
       window.graves.onMark((next) => {
@@ -134,15 +142,7 @@ export function App() {
       }),
       window.graves.onWhisperStatus(setWhisperStatus),
       window.graves.onWhisperListen((listening) => {
-        if (!listening) {
-          whisperMic.current.stop()
-          return
-        }
-        void whisperMic.current.start((samples, sampleRate) => {
-          void window.graves.transcribeWhisper(samples, sampleRate)
-        }).catch((error: unknown) => {
-          void window.graves.addEventLog('mic', `error Whisper mic ${error instanceof Error ? error.message : 'unavailable'}`)
-        })
+        void syncWhisperMic(listening, whisperMic.current, () => window.graves.getConfig(), setMicLevel)
       })
     ]
     const loadVoices = () => setVoices(window.speechSynthesis.getVoices())
@@ -150,11 +150,15 @@ export function App() {
     window.speechSynthesis.addEventListener('voiceschanged', loadVoices)
     void navigator.mediaDevices?.enumerateDevices?.().then((devices) => {
       setSinks(devices.filter((device) => device.kind === 'audiooutput'))
+      setMicDevices(devices.filter((device) => device.kind === 'audioinput'))
     })
     void window.graves.scanSoundPack().then((result) => setSoundMatches(result.matches))
     void window.graves.getEventLog().then(setEventLog)
     void window.graves.getWhisperStatus().then(setWhisperStatus)
     void window.graves.ensureWhisper().then(setWhisperStatus)
+    void window.graves.getWhisperListen().then((listening) => {
+      void syncWhisperMic(listening, whisperMic.current, () => window.graves.getConfig(), setMicLevel)
+    })
     void window.graves.getSpeechStatus().then((status) => {
       setSpeechStatus(status)
       if (status.state === 'error') setVoicePhase('error')
@@ -642,6 +646,46 @@ export function App() {
             </div>
           )}
           <button onClick={() => void window.graves.ensureWhisper().then(setWhisperStatus)}>Download / refresh Whisper model</button>
+          <label>
+            Microphone Input
+            <select value={config.micDeviceId ?? ''} onChange={(event) => void save({ micDeviceId: event.target.value })}>
+              <option value="">System Default</option>
+              {micDevices.map((device) => (
+                <option key={device.deviceId} value={device.deviceId}>{device.label || device.deviceId}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Mic Sensitivity / VAD Threshold {(config.vadThreshold ?? 0.006).toFixed(3)}
+            <input
+              type="range"
+              min={0.002}
+              max={0.04}
+              step={0.001}
+              value={config.vadThreshold ?? 0.006}
+              onChange={(event) => void save({ vadThreshold: Number(event.target.value) })}
+            />
+          </label>
+          <div className="mic-meter" aria-label="Live mic level">
+            <i style={{ width: `${Math.min(100, micLevel * 400)}%` }} />
+            <b style={{ left: `${Math.min(100, (config.vadThreshold ?? 0.006) * 400)}%` }} />
+          </div>
+          <button
+            onClick={() => {
+              setWhisperTest('Listening for 3 seconds…')
+              void whisperMic.current.captureSeconds(3).then(async (clip) => {
+                const text = await window.graves.transcribeWhisper(clip.samples, clip.sampleRate, clip.peak)
+                setWhisperTest(text ? `Heard: ${text}` : 'Whisper returned no transcript.')
+              }).catch((error: unknown) => {
+                const message = error instanceof Error ? error.message : 'Whisper test failed'
+                setWhisperTest(message)
+                void window.graves.addEventLog('mic', `whisper error: ${message}`)
+              })
+            }}
+          >
+            Test Whisper (3s)
+          </button>
+          {whisperTest && <p className="help">{whisperTest}</p>}
 
           <h2>Co-Pilot Reflex</h2>
           <label>
@@ -963,6 +1007,44 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
       {label}
     </label>
   )
+}
+
+let lastMicLevelAt = 0
+
+async function syncWhisperMic(
+  listening: boolean,
+  mic: WhisperMic,
+  readConfig: () => Promise<AppConfig>,
+  onLevel: (rms: number) => void
+): Promise<void> {
+  if (!listening) {
+    mic.stop()
+    onLevel(0)
+    return
+  }
+  const latest = await readConfig()
+  try {
+    await mic.start(
+      (samples, sampleRate, peak) => {
+        void window.graves.transcribeWhisper(samples, sampleRate, peak).catch((error: unknown) => {
+          void window.graves.addEventLog('mic', `whisper error: ${error instanceof Error ? error.message : 'transcription failed'}`)
+        })
+      },
+      {
+        deviceId: latest.micDeviceId || undefined,
+        threshold: latest.vadThreshold,
+        onLevel: (rms) => {
+          const now = Date.now()
+          if (now - lastMicLevelAt < 80) return
+          lastMicLevelAt = now
+          onLevel(rms)
+        }
+      }
+    )
+    void window.graves.addEventLog('mic', 'whisper mic open')
+  } catch (error) {
+    void window.graves.addEventLog('mic', `whisper error: ${error instanceof Error ? error.message : 'microphone unavailable'}`)
+  }
 }
 
 async function idlePhase(triggerMode: AppConfig['triggerMode']): Promise<VoicePhase> {

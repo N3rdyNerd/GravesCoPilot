@@ -191,6 +191,11 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.8.1
+
+- Local Whisper now opens the microphone after the cockpit is ready, resumes a suspended audio context, and keeps the capture node alive through a muted output so speech is actually recorded.
+- Headset-level speech is detected with a lower default threshold, a live mic meter, a microphone picker, and a 3-second Whisper test. Capture length, empty transcripts, and Whisper errors are written to the Event & Voice Log.
+
 ### 0.1.0-alpha.8
 
 - Local Whisper can listen offline. Settings chooses Local Whisper or Windows Speech. The model downloads into the app data folder on first use, with a progress bar, and Windows Speech stays active until that download finishes.

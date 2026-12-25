@@ -6,6 +6,7 @@ import { ensureTrackerModules } from '../shared/layouts'
 import { parseItinerary, emptyItinerary } from '../shared/itinerary'
 import { isThemeId } from '../shared/themes'
 import { DEFAULT_REFLEX } from '../shared/reflex'
+import { DEFAULT_VAD_THRESHOLD } from '../shared/vad'
 import type { AppConfig, LearnedPhrase, ReflexSettings } from '../shared/types'
 
 export class ConfigStore {
@@ -66,7 +67,9 @@ export class ConfigStore {
         wakeMigratedToNetty: true,
         speechEngine: parsed.speechEngine === 'windows' ? 'windows' : 'whisper',
         learnedPhrases: Array.isArray(parsed.learnedPhrases) ? parsed.learnedPhrases.filter(isLearned) : [],
-        reflex: mergeReflex(DEFAULT_REFLEX, parsed.reflex)
+        reflex: mergeReflex(DEFAULT_REFLEX, parsed.reflex),
+        micDeviceId: typeof parsed.micDeviceId === 'string' ? parsed.micDeviceId : '',
+        vadThreshold: clamp(parsed.vadThreshold, 0.002, 0.05, DEFAULT_VAD_THRESHOLD)
       }
     } catch {
       return defaultConfig()

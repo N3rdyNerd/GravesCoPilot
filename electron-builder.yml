@@ -22,7 +22,11 @@ asarUnpack:
   - proto/**/*
   - src/speech/**/*
   - node_modules/onnxruntime-node/**/*
+  - node_modules/onnxruntime-web/**/*
   - node_modules/@huggingface/transformers/**/*
+  - node_modules/sharp/**/*
+  - node_modules/@img/**/*
+  - '**/*.node'
 win:
   target:
     - target: nsis

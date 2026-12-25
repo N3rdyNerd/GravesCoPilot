@@ -57,11 +57,12 @@ const api = {
     ipcRenderer.invoke('whisper:status'),
   ensureWhisper: (): Promise<{ ready: boolean; downloading: boolean; progress: number; message: string }> =>
     ipcRenderer.invoke('whisper:ensure'),
-  transcribeWhisper: (samples: Float32Array, sampleRate: number): Promise<string> =>
-    ipcRenderer.invoke('whisper:transcribe', { samples, sampleRate }),
+  transcribeWhisper: (samples: Float32Array, sampleRate: number, peak?: number): Promise<string> =>
+    ipcRenderer.invoke('whisper:transcribe', { samples, sampleRate, peak }),
   onWhisperStatus: (handler: (status: { ready: boolean; downloading: boolean; progress: number; message: string }) => void) =>
     subscribe('whisper:status', handler),
-  onWhisperListen: (handler: (listening: boolean) => void) => subscribe('voice:whisper-listen', handler)
+  onWhisperListen: (handler: (listening: boolean) => void) => subscribe('voice:whisper-listen', handler),
+  getWhisperListen: (): Promise<boolean> => ipcRenderer.invoke('whisper:listen')
 }
 
 function subscribe<T>(channel: string, handler: (payload: T) => void): () => void {

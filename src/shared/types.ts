@@ -260,6 +260,8 @@ export interface AppConfig {
   speechEngine: SpeechEngineId
   learnedPhrases: LearnedPhrase[]
   reflex: ReflexSettings
+  micDeviceId: string
+  vadThreshold: number
 }
 
 export interface ItineraryStop {

@@ -8,6 +8,7 @@ import {
   Menu,
   nativeImage,
   screen,
+  session,
   Tray
 } from 'electron'
 import { parseLayoutBook } from '../shared/layouts'
@@ -25,6 +26,7 @@ import type { SpeechEvent } from '../shared/speech-events'
 import { CommandDedupe } from '../shared/command-dedupe'
 import { WhisperEngine } from './whisper'
 import { resolveSpeechEngine } from '../shared/speech-engine'
+import { formatWhisperCapture, formatWhisperEmpty, formatWhisperError, measure } from '../shared/vad'
 
 let cockpit: BrowserWindow | null = null
 let overlay: BrowserWindow | null = null
@@ -39,6 +41,7 @@ let eventLog: EventLogEntry[] = []
 let speechArmed = false
 const commandDedupe = new CommandDedupe()
 let cockpitLoads = 0
+let whisperListening = false
 
 function recordLog(kind: EventLogEntry['kind'], message: string): void {
   eventLog = pushLog(eventLog, { at: Date.now(), kind, message })
@@ -177,16 +180,20 @@ function startSpeech(force = false): void {
     void whisper.ensure((status) => broadcast('whisper:status', status)).then((status) => {
       broadcast('whisper:status', status)
       if (status.ready) startSpeech(true)
+    }).catch((error: unknown) => {
+      recordLog('mic', formatWhisperError(error))
     })
   }
   if (engine === 'whisper') {
     speech.stop()
+    whisperListening = true
     broadcast('voice:whisper-listen', true)
     broadcast('voice:speech', { state: 'listening', message: 'Listening with local Whisper.' })
     broadcast('voice:phase', (speechArmed ? 'armed' : 'listening') satisfies VoicePhase)
     recordLog('mic', 'listening: Local Whisper')
     return
   }
+  whisperListening = false
   broadcast('voice:whisper-listen', false)
   const result = speech.start(
     config.keyphrase,
@@ -318,19 +325,36 @@ function bindIpc(): void {
   ipcMain.handle('voice:mark', () => telemetry.markState())
   ipcMain.handle('whisper:status', () => whisper.status)
   ipcMain.handle('whisper:ensure', async () => {
-    const status = await whisper.ensure((next) => broadcast('whisper:status', next))
-    broadcast('whisper:status', status)
-    if (status.ready && store.get().speechEngine === 'whisper') startSpeech(true)
-    return status
+    try {
+      const status = await whisper.ensure((next) => broadcast('whisper:status', next))
+      broadcast('whisper:status', status)
+      if (status.ready && store.get().speechEngine === 'whisper') startSpeech(true)
+      return status
+    } catch (error) {
+      recordLog('mic', formatWhisperError(error))
+      broadcast('whisper:status', whisper.status)
+      return whisper.status
+    }
   })
-  ipcMain.handle('whisper:transcribe', async (_event, payload: { samples: Float32Array; sampleRate: number }) => {
-    const samples = payload.samples instanceof Float32Array ? payload.samples : Float32Array.from(payload.samples)
-    const text = await whisper.transcribe(samples, payload.sampleRate)
-    if (text) {
+  ipcMain.handle('whisper:listen', () => whisperListening)
+  ipcMain.handle('whisper:transcribe', async (_event, payload: { samples: Float32Array | number[]; sampleRate: number; peak?: number }) => {
+    const samples = toFloat32(payload.samples)
+    const peak = typeof payload.peak === 'number' ? payload.peak : measure(samples).peak
+    const seconds = payload.sampleRate > 0 ? samples.length / payload.sampleRate : 0
+    recordLog('mic', formatWhisperCapture(seconds, peak))
+    try {
+      const text = await whisper.transcribe(samples, payload.sampleRate)
+      if (!text) {
+        recordLog('mic', formatWhisperEmpty())
+        return text
+      }
       recordLog('mic', `heard "${text}" · whisper`)
       handleHeard(text)
+      return text
+    } catch (error) {
+      recordLog('mic', formatWhisperError(error))
+      throw error
     }
-    return text
   })
   ipcMain.handle('soundpack:voiceattack', (_event, command: string) => {
     fireVoiceAttack(store.get().voiceAttackPath, command)
@@ -338,6 +362,10 @@ function bindIpc(): void {
 }
 
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(permission === 'media')
+  })
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => permission === 'media')
   store = new ConfigStore()
   telemetry = new TelemetryService(store.get())
   telemetry.on('state', (state) => broadcast('telemetry:state', state))
@@ -388,6 +416,14 @@ app.on('will-quit', () => {
   broadcast('voice:whisper-listen', false)
   telemetry.stop()
 })
+
+function toFloat32(samples: Float32Array | number[] | ArrayBufferView): Float32Array {
+  if (samples instanceof Float32Array) return samples
+  if (ArrayBuffer.isView(samples)) {
+    return new Float32Array(samples.buffer, samples.byteOffset, Math.floor(samples.byteLength / 4))
+  }
+  return Float32Array.from(samples)
+}
 
 function syncSpeechArmed(): void {
   const armed = telemetry.markState().armed

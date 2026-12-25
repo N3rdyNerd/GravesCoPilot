@@ -1,6 +1,7 @@
 import { DEFAULT_LAYOUTS, cloneLayouts } from './layouts'
 import { emptyItinerary } from './itinerary'
 import { DEFAULT_REFLEX } from './reflex'
+import { DEFAULT_VAD_THRESHOLD } from './vad'
 import { DEFAULT_THRESHOLDS, type AppConfig } from './types'
 
 export function defaultConfig(): AppConfig {
@@ -45,6 +46,8 @@ export function defaultConfig(): AppConfig {
     wakeMigratedToNetty: true,
     speechEngine: 'whisper',
     learnedPhrases: [],
-    reflex: structuredClone(DEFAULT_REFLEX)
+    reflex: structuredClone(DEFAULT_REFLEX),
+    micDeviceId: '',
+    vadThreshold: DEFAULT_VAD_THRESHOLD
   }
 }
