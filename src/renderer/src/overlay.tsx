@@ -4,6 +4,7 @@ import type { AppConfig, CopilotState, VoicePhase } from '../../shared/types'
 import { faceLabel } from '../../shared/telemetry/normalize'
 import { VoiceOrb } from './components/VoiceOrb'
 import { hazardActive } from './modules/Modules'
+import { deriveMode, modeLabel } from '../../shared/modes'
 import { applyAppearance } from './theme'
 import './styles.css'
 
@@ -65,7 +66,7 @@ function OverlayApp() {
         </div>
         <div>
           <label>MODE</label>
-          <b>{state?.flight?.masterMode ?? '—'}</b>
+          <b>{modeLabel(deriveMode(state))}</b>
         </div>
         <div>
           <label>H2</label>

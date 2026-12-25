@@ -105,6 +105,22 @@ input, select {
 }
 
 .app { height: 100%; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.app.mode-nav { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--cyan) 70%, transparent); }
+.app.mode-scm, .app.mode-combat { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--red) 70%, transparent); }
+.app.mode-stealth { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--muted) 80%, transparent); }
+.app.mode-mining, .app.mode-salvage { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 75%, transparent); }
+.app.mode-scanning, .app.mode-quantum { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--green) 70%, transparent); }
+.mode-sweep {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cyan) 35%, transparent), transparent);
+  animation: mode-sweep 1.4s linear infinite;
+  z-index: 4;
+}
+.mode-bar { display: flex; flex-wrap: wrap; gap: 4px; }
+.mode-bar button { font-size: 11px; padding: 4px 7px; }
+.mode-bar button.on { border-color: var(--cyan); color: var(--cyan); }
 .app.hazard::after {
   content: "";
   pointer-events: none;
@@ -194,7 +210,17 @@ h1, h2 { margin: 0; }
 .module-body { padding: 10px; overflow: auto; flex: 1; min-height: 0; }
 .module-body:has(.flight-board) { overflow: hidden; }
 .module-body:has(.crime-board),
-.module-body:has(.contract-board) { overflow: auto; }
+.module-body:has(.contract-board),
+.module-body:has(.itinerary-board) { overflow: auto; }
+.itinerary-board { display: grid; gap: 6px; }
+.itinerary-head, .itinerary-add, .itinerary-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stop-list { margin: 8px 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.stop-list li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; }
+.stop-list li.active { outline: 1px solid var(--cyan); }
+.stop-list li.done { opacity: 0.55; text-decoration: line-through; }
+.badge.warn, .warn-text { color: var(--amber); }
+.sound-map { display: grid; gap: 8px; }
+.sound-map label { display: grid; grid-template-columns: 160px 1fr auto auto; gap: 6px; align-items: center; }
 .meter { margin-bottom: 10px; }
 .meter-label, .readout { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .readout b { text-align: right; min-width: 0; overflow-wrap: anywhere; }
@@ -249,10 +275,12 @@ h1, h2 { margin: 0; }
 .warnings .ok { color: var(--green); }
 .mode-badge { grid-column: 1 / -1; text-align: center; padding: 8px; border-radius: var(--radius); background: var(--bg-2); letter-spacing: 0.12em; }
 .mode-badge.scm { color: var(--red); box-shadow: inset 0 0 16px color-mix(in srgb, var(--red) 25%, transparent); }
+.mode-badge.stealth { color: var(--muted); box-shadow: inset 0 0 16px color-mix(in srgb, var(--muted) 25%, transparent); }
 .mode-badge.nav { color: var(--cyan); box-shadow: inset 0 0 16px color-mix(in srgb, var(--cyan) 25%, transparent); }
 .flight-board { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
 .flight-board .readout-grid, .flight-board .mode-badge { grid-column: 1 / -1; }
 .flight-board.scm .radial-fg { stroke: var(--red); }
+.flight-board.stealth .radial-fg { stroke: var(--muted); }
 .flight-board.nav .radial-fg { stroke: var(--cyan); }
 .radial { position: relative; }
 .radial svg { width: 100%; height: 64px; }
@@ -336,10 +364,12 @@ h1, h2 { margin: 0; }
 .quantum-center span { color: var(--muted); font-size: 11px; }
 .plain { margin: 8px 0; padding-left: 18px; }
 .command-bar { flex-shrink: 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
-.log { max-height: 4.8em; overflow: auto; color: var(--muted); font-size: 13px; }
+.log { max-height: 3.2em; overflow: auto; color: var(--muted); font-size: 13px; }
 .command-bar form { display: flex; gap: 8px; }
 .command-bar input { flex: 1; }
 .panel { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding-bottom: 28px; }
+.sim-panel { display: flex; flex-direction: column; gap: 12px; }
+.sim-panel .sim-grid { width: 100%; }
 .switch { display: flex; gap: 8px; align-items: center; }
 .boot { padding: 40px; }
 
@@ -401,6 +431,7 @@ html:has(body.overlay-body),
 @keyframes edge-pulse { 50% { opacity: 0.45; } }
 @keyframes caution-sweep { from { transform: translateX(-40%); } to { transform: translateX(40%); } }
 @keyframes layout-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes mode-sweep { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes listen { 50% { transform: scale(1.12); box-shadow: 0 0 16px var(--glow); } }
 @keyframes flare { 50% { transform: scale(1.35); } }

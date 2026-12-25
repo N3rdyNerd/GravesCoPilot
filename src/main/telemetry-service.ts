@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { CalloutEngine } from '../shared/copilot/callouts'
-import { parseCommand, resolveActionName, shouldTriggerToggle, speakQuery } from '../shared/copilot/commands'
+import { operatorModeForLabel, parseCommand, resolveActionName, shouldTriggerToggle, speakQuery } from '../shared/copilot/commands'
 import { emptyState, normalizeFrame } from '../shared/telemetry/normalize'
 import { SimulatorEngine, type SimulatorControls } from '../shared/simulator/engine'
 import type {
@@ -77,6 +77,21 @@ export class TelemetryService extends EventEmitter {
     return this.simulator.controls
   }
 
+  async switchOperatorMode(mode: SimulatorControls['operatorMode']): Promise<{ ok: boolean; message: string }> {
+    if (this.config.simulator) {
+      this.setSimulatorControls({ operatorMode: mode })
+      return { ok: true, message: `Simulator operator mode ${mode}` }
+    }
+    if (this.state.operatorMode === mode) return { ok: true, message: 'Already in that state.' }
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const result = await this.trigger('v_operator_mode_cycle_forward')
+      if (!result.ok) return result
+      await wait(180)
+      if (this.state.operatorMode === mode) return { ok: true, message: `Operator mode ${mode}` }
+    }
+    return { ok: false, message: `Could not reach operator mode ${mode}. Cycle it in the ship if the action is unavailable.` }
+  }
+
   async trigger(actionName: string): Promise<{ ok: boolean; message: string }> {
     if (this.config.simulator) {
       this.simulator.applyAction(actionName)
@@ -106,6 +121,13 @@ export class TelemetryService extends EventEmitter {
     }
 
     if (effective.kind === 'action' && effective.actionName) {
+      const operator = operatorModeForLabel(effective.label)
+      if (operator) {
+        const result = await this.switchOperatorMode(operator)
+        const spoken = result.ok ? 'Acknowledged.' : result.message
+        this.emit('speak', spoken)
+        return { spoken, message: result.message }
+      }
       const actionName = resolveActionName(effective.actionName, this.actions)
       if (!shouldTriggerToggle(actionName, effective.desired, this.state)) {
         const spoken = 'Already in that state.'
@@ -233,6 +255,10 @@ export class TelemetryService extends EventEmitter {
       simulator: this.config.simulator
     }
   }
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 export type { CalloutEvent }

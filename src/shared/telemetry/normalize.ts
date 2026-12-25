@@ -80,16 +80,20 @@ function temperature(value: unknown): number | null {
   return n
 }
 
-function locationName(value: unknown): string | null {
+function locationHierarchy(value: unknown): string[] {
   const loc = rec(value)
-  if (!loc) return null
+  if (!loc) return []
   const hierarchy = Array.isArray(loc.hierarchy) ? loc.hierarchy : []
-  const names = hierarchy
+  return hierarchy
     .map((entry) => {
       const item = rec(entry)
       return item ? str(item.displayName) ?? str(item.display_name) ?? str(item.id) : null
     })
     .filter((name): name is string => Boolean(name))
+}
+
+function locationName(value: unknown): string | null {
+  const names = locationHierarchy(value)
   return names.length ? names[names.length - 1] : null
 }
 
@@ -108,7 +112,7 @@ function detectContext(frame: Rec): SeatContext {
 
   if (role === 'GUNNER' || operator === 'TURRET') return 'turret'
   if (rec(frame.vehicle) || role === 'PILOT' || locomotion === 'SEATED') return 'pilot'
-  if (actor) return 'on-foot'
+  if (locomotion === 'EVA' || locomotion === 'ON_FOOT' || actor) return 'on-foot'
   return 'menu'
 }
 
@@ -285,7 +289,10 @@ function vitalsOf(frame: Rec): VitalsState | null {
     // Proto3 omits a zero CrimeStat, and the schema says 0 means none.
     crimeStat: state ? (num(state.crimeStat ?? state.crime_stat) ?? 0) : null,
     location: locationName(state?.location),
+    locationHierarchy: locationHierarchy(state?.location),
     jurisdiction: jurisdictionName(state?.location),
+    locomotion: enumName(state?.locomotion),
+    operatorMode: enumName(state?.operatorMode ?? state?.operator_mode),
     playerName: str(state?.playerName ?? state?.player_name)
   }
 }
@@ -379,7 +386,9 @@ export function emptyState(): CopilotState {
     contract: null,
     debug: null,
     seatName: null,
-    crewRole: null
+    crewRole: null,
+    operatorMode: null,
+    locomotion: null
   }
 }
 
@@ -410,7 +419,9 @@ export function normalizeFrame(raw: unknown, previous?: CopilotState | null): Co
     contract: contractOf(frame, previous),
     debug: debugOf(frame),
     seatName: str(actorState?.seatName ?? actorState?.seat_name),
-    crewRole: enumName(actorState?.crewRole ?? actorState?.crew_role)
+    crewRole: enumName(actorState?.crewRole ?? actorState?.crew_role),
+    operatorMode: enumName(actorState?.operatorMode ?? actorState?.operator_mode),
+    locomotion: enumName(actorState?.locomotion)
   }
   next.warnings = warningsOf(next)
   return next

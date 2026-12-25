@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AppConfig, ConnectionStatus, CopilotState, TriggerableAction } from '../shared/types'
 import type { SimulatorControls } from '../shared/simulator/engine'
+import type { SoundClip, SoundEvent } from '../shared/soundpack'
 
 const api = {
   getConfig: (): Promise<AppConfig> => ipcRenderer.invoke('config:get'),
@@ -17,6 +18,14 @@ const api = {
   setOverlayLocked: (locked: boolean): Promise<void> => ipcRenderer.invoke('overlay:lock', locked),
   exportLayouts: (): Promise<string> => ipcRenderer.invoke('layouts:export'),
   importLayouts: (json: string): Promise<AppConfig> => ipcRenderer.invoke('layouts:import', json),
+  chooseSoundPack: (): Promise<{ path: string; clips: SoundClip[]; matches: Record<SoundEvent, string[]> } | null> =>
+    ipcRenderer.invoke('soundpack:choose'),
+  scanSoundPack: (): Promise<{ path: string; clips: SoundClip[]; matches: Record<SoundEvent, string[]> }> =>
+    ipcRenderer.invoke('soundpack:scan'),
+  readSoundClip: (file: string): Promise<Uint8Array> => ipcRenderer.invoke('soundpack:read', file),
+  voiceAttack: (command: string): Promise<void> => ipcRenderer.invoke('soundpack:voiceattack', command),
+  switchOperatorMode: (mode: SimulatorControls['operatorMode']): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke('telemetry:operator', mode),
   onState: (handler: (state: CopilotState) => void) => subscribe('telemetry:state', handler),
   onStatus: (handler: (status: ConnectionStatus) => void) => subscribe('telemetry:status', handler),
   onActions: (handler: (actions: TriggerableAction[]) => void) => subscribe('telemetry:actions', handler),

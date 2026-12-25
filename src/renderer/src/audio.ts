@@ -1,0 +1,72 @@
+import type { AppConfig } from '../../shared/types'
+import { eventForCallout, pickClip, type SoundEvent } from '../../shared/soundpack'
+
+let context: AudioContext | null = null
+const lastClip = new Map<string, string>()
+
+function audio(): AudioContext {
+  context ??= new AudioContext()
+  return context
+}
+
+export async function playChirp(kind: 'open' | 'close', volume: number): Promise<void> {
+  const ctx = audio()
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = 'square'
+  osc.frequency.value = kind === 'open' ? 880 : 620
+  gain.gain.value = Math.max(0.02, volume * 0.08)
+  osc.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start()
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.08)
+  osc.stop(ctx.currentTime + 0.09)
+  await new Promise((resolve) => window.setTimeout(resolve, 90))
+}
+
+export async function playClip(bytes: ArrayBuffer | Uint8Array, config: AppConfig): Promise<void> {
+  const ctx = audio()
+  const copy = bytes instanceof Uint8Array ? bytes.slice().buffer : bytes.slice(0)
+  const buffer = await ctx.decodeAudioData(copy as ArrayBuffer)
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  const gain = ctx.createGain()
+  gain.gain.value = config.ttsVolume
+  if (config.commsFilter) {
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = 1400
+    filter.Q.value = 0.9
+    source.connect(filter)
+    filter.connect(gain)
+  } else {
+    source.connect(gain)
+  }
+  gain.connect(ctx.destination)
+  source.start()
+  await new Promise((resolve) => {
+    source.onended = () => resolve(undefined)
+  })
+}
+
+export async function playEvent(event: SoundEvent, config: AppConfig, matches: Record<string, string[]>): Promise<boolean> {
+  if (config.voiceAttackEnabled && config.voiceAttackCommands[event]) {
+    await window.graves.voiceAttack(config.voiceAttackCommands[event])
+    return true
+  }
+  if (!config.soundPackEnabled || !config.soundPackPath) return false
+  const override = config.soundPackOverrides[event]
+  const paths = override ? [override] : matches[event] ?? []
+  const chosen = pickClip(paths, lastClip.get(event) ?? null)
+  if (!chosen) return false
+  lastClip.set(event, chosen)
+  const bytes = await window.graves.readSoundClip(chosen)
+  if (config.commsFilter) await playChirp('open', config.ttsVolume)
+  await playClip(bytes, config)
+  if (config.commsFilter) await playChirp('close', config.ttsVolume)
+  return true
+}
+
+export function soundEventForCallout(id: string): SoundEvent {
+  return eventForCallout(id) ?? 'master_caution'
+}

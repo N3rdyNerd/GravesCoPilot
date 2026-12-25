@@ -95,7 +95,10 @@ describe('CrimeStat and contract telemetry', () => {
       uec: 1,
       crimeStat: 0,
       location: 'Orison',
+      locationHierarchy: ['Stanton', 'Crusader', 'Orison'],
       jurisdiction: 'Stanton',
+      locomotion: 'ON_FOOT',
+      operatorMode: null,
       playerName: 'Graves'
     }
     engine.evaluate(clean, 1000)
@@ -121,7 +124,10 @@ describe('CrimeStat and contract telemetry', () => {
       uec: 1,
       crimeStat: 4,
       location: 'Orison',
+      locationHierarchy: ['Stanton', 'Crusader', 'Orison'],
       jurisdiction: 'Stanton',
+      locomotion: 'ON_FOOT',
+      operatorMode: null,
       playerName: 'Graves'
     }
     expect(speakQuery('crimestat', state)).toContain('CrimeStat 4')
@@ -133,11 +139,12 @@ describe('CrimeStat and contract telemetry', () => {
       ...DEFAULT_LAYOUTS,
       layouts: {
         ...DEFAULT_LAYOUTS.layouts,
-        pilot: DEFAULT_LAYOUTS.layouts.pilot.filter((item) => item.i !== 'crimestat' && item.i !== 'contract')
+        pilot: DEFAULT_LAYOUTS.layouts.pilot.filter((item) => item.i !== 'crimestat' && item.i !== 'contract' && item.i !== 'itinerary')
       }
     }
     const next = ensureTrackerModules(old)
     expect(next.layouts.pilot.some((item) => item.i === 'crimestat')).toBe(true)
+    expect(next.layouts.pilot.some((item) => item.i === 'itinerary')).toBe(true)
     expect(MODULE_CATALOG.some((mod) => mod.id === 'contract')).toBe(true)
   })
 })

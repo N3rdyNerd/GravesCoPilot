@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import {
   app,
   BrowserWindow,
+  dialog,
   globalShortcut,
   ipcMain,
   Menu,
@@ -10,8 +11,11 @@ import {
   Tray
 } from 'electron'
 import { parseLayoutBook } from '../shared/layouts'
+import { matchSoundPack } from '../shared/soundpack'
 import type { AppConfig, VoicePhase } from '../shared/types'
+import type { SimulatorControls } from '../shared/simulator/engine'
 import { ConfigStore } from './config-store'
+import { fireVoiceAttack, readClip, scanSoundPack } from './soundpack'
 import { SpeechListener } from './speech'
 import { TelemetryService } from './telemetry-service'
 
@@ -167,6 +171,7 @@ function bindIpc(): void {
   })
   ipcMain.handle('telemetry:snapshot', () => telemetry.snapshot())
   ipcMain.handle('telemetry:trigger', (_event, actionName: string) => telemetry.trigger(actionName))
+  ipcMain.handle('telemetry:operator', (_event, mode: SimulatorControls['operatorMode']) => telemetry.switchOperatorMode(mode))
   ipcMain.handle('telemetry:reconnect', () => telemetry.start())
   ipcMain.handle('voice:command', async (_event, payload: { text: string; source: 'speech' | 'typed' | 'ptt' }) => {
     broadcast('voice:phase', 'triggered' satisfies VoicePhase)
@@ -194,6 +199,32 @@ function bindIpc(): void {
     telemetry.applyConfig(next)
     return next
   })
+  ipcMain.handle('soundpack:choose', async () => {
+    const result = cockpit
+      ? await dialog.showOpenDialog(cockpit, { properties: ['openDirectory'] })
+      : await dialog.showOpenDialog({ properties: ['openDirectory'] })
+    if (result.canceled || !result.filePaths[0]) return null
+    const path = result.filePaths[0]
+    const clips = scanSoundPack(path)
+    const next = store.update({ soundPackPath: path, soundPackEnabled: true })
+    telemetry.applyConfig(next)
+    broadcast('config:state', next)
+    return { path, clips, matches: matchSoundPack(clips) }
+  })
+  ipcMain.handle('soundpack:scan', () => {
+    const path = store.get().soundPackPath
+    if (!path) return { path: '', clips: [], matches: matchSoundPack([]) }
+    const clips = scanSoundPack(path)
+    return { path, clips, matches: matchSoundPack(clips) }
+  })
+  ipcMain.handle('soundpack:read', (_event, file: string) => {
+    const root = store.get().soundPackPath
+    if (!root) throw new Error('No sound pack folder selected.')
+    return readClip(root, file)
+  })
+  ipcMain.handle('soundpack:voiceattack', (_event, command: string) => {
+    fireVoiceAttack(store.get().voiceAttackPath, command)
+  })
 }
 
 app.whenReady().then(() => {
@@ -209,7 +240,6 @@ app.whenReady().then(() => {
   telemetry.on('callout', (event) => {
     broadcast('voice:callout', event)
     broadcast('voice:phase', 'speaking' satisfies VoicePhase)
-    broadcast('voice:speak', event.text)
   })
 
   bindIpc()

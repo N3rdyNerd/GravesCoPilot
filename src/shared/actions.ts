@@ -10,7 +10,11 @@ export const FALLBACK_ACTIONS: TriggerableAction[] = [
   { actionName: 'v_power_toggle_weapons', category: 'spaceship_power', holdable: false },
   { actionName: 'v_power_toggle_shields', category: 'spaceship_power', holdable: false },
   { actionName: 'v_master_mode_set_scm', category: 'spaceship_general', holdable: false },
+  { actionName: 'v_master_mode_set_nav', category: 'spaceship_general', holdable: false },
+  { actionName: 'v_master_mode_set_stealth', category: 'spaceship_general', holdable: false },
   { actionName: 'v_master_mode_cycle', category: 'spaceship_general', holdable: false },
+  { actionName: 'v_operator_mode_cycle_forward', category: 'spaceship_general', holdable: false },
+  { actionName: 'mobiglas', category: 'player', holdable: false },
   { actionName: 'v_vtol_toggle', category: 'spaceship_general', holdable: false },
   { actionName: 'v_ifcs_vector_decoupling_toggle', category: 'spaceship_ifcs', holdable: false },
   { actionName: 'v_light_amplification_toggle', category: 'seat_general', holdable: false }
@@ -26,7 +30,11 @@ export const ACTION_LABELS: Record<string, string> = {
   v_power_toggle_weapons: 'Weapon Power',
   v_power_toggle_shields: 'Shield Power',
   v_master_mode_set_scm: 'Master Mode SCM',
+  v_master_mode_set_nav: 'Master Mode NAV',
+  v_master_mode_set_stealth: 'Master Mode Stealth',
   v_master_mode_cycle: 'Master Mode',
+  v_operator_mode_cycle_forward: 'Operator Mode',
+  mobiglas: 'Open Starmap',
   v_vtol_toggle: 'VTOL',
   v_ifcs_vector_decoupling_toggle: 'Coupled / Decoupled',
   v_light_amplification_toggle: 'Night Vision'

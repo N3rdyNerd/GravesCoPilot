@@ -7,7 +7,12 @@ export interface SimulatorControls {
   hullDamage: boolean
   drainFuel: boolean
   quantumJump: boolean
-  masterMode: 'NAVIGATION' | 'SCM'
+  masterMode: 'NAVIGATION' | 'SCM' | 'STEALTH'
+  masterModeSpooling: boolean
+  operatorMode: 'FLIGHT' | 'COMBAT' | 'TURRET' | 'MISSILE' | 'SCANNING' | 'MINING' | 'QUANTUM_NAVIGATION' | 'REFUEL' | 'SALVAGE'
+  locomotion: 'SEATED' | 'ON_FOOT' | 'EVA'
+  locationName: string
+  quantumDestination: string
   gearDown: boolean
   lights: boolean
   doorsOpen: boolean
@@ -25,6 +30,11 @@ export const DEFAULT_CONTROLS: SimulatorControls = {
   drainFuel: true,
   quantumJump: false,
   masterMode: 'SCM',
+  masterModeSpooling: false,
+  operatorMode: 'FLIGHT',
+  locomotion: 'SEATED',
+  locationName: 'Orison',
+  quantumDestination: 'Hurston',
   gearDown: true,
   lights: true,
   doorsOpen: false,
@@ -78,8 +88,15 @@ export class SimulatorEngine {
     if (actionName === 'v_lights') this.controls.lights = !this.controls.lights
     if (actionName === 'v_toggle_all_doors') this.controls.doorsOpen = !this.controls.doorsOpen
     if (actionName === 'v_master_mode_set_scm') this.controls.masterMode = 'SCM'
-    if (actionName === 'v_master_mode_cycle' || actionName === 'v_master_mode_set_nav') {
-      this.controls.masterMode = this.controls.masterMode === 'SCM' ? 'NAVIGATION' : 'SCM'
+    if (actionName === 'v_master_mode_set_stealth') this.controls.masterMode = 'STEALTH'
+    if (actionName === 'v_master_mode_set_nav') this.controls.masterMode = 'NAVIGATION'
+    if (actionName === 'v_master_mode_cycle') {
+      this.controls.masterMode = this.controls.masterMode === 'NAVIGATION' ? 'SCM' : 'NAVIGATION'
+    }
+    if (actionName === 'v_operator_mode_cycle_forward') {
+      const order = ['FLIGHT', 'COMBAT', 'SCANNING', 'MINING', 'SALVAGE', 'QUANTUM_NAVIGATION'] as const
+      const index = order.indexOf(this.controls.operatorMode as (typeof order)[number])
+      this.controls.operatorMode = order[(index + 1) % order.length]
     }
   }
 
@@ -126,16 +143,20 @@ export class SimulatorEngine {
           intoxicationLevel: 0
         },
         state: {
-          locomotion: onFoot ? 'ACTOR_LOCOMOTION_STATE_ON_FOOT' : 'ACTOR_LOCOMOTION_STATE_SEATED',
+          locomotion:
+            this.controls.locomotion === 'EVA'
+              ? 'ACTOR_LOCOMOTION_STATE_EVA'
+              : onFoot || this.controls.locomotion === 'ON_FOOT'
+                ? 'ACTOR_LOCOMOTION_STATE_ON_FOOT'
+                : 'ACTOR_LOCOMOTION_STATE_SEATED',
           crewRole: onFoot ? 'ACTOR_CREW_ROLE_UNSPECIFIED' : turret ? 'ACTOR_CREW_ROLE_GUNNER' : 'ACTOR_CREW_ROLE_PILOT',
           seatName: onFoot ? '' : turret ? 'Gunner Seat' : 'Pilot Seat',
           uecBalance: 1250430,
-          operatorMode: turret ? 'ACTOR_OPERATOR_MODE_TURRET' : 'ACTOR_OPERATOR_MODE_FLIGHT',
+          operatorMode: `ACTOR_OPERATOR_MODE_${turret ? 'TURRET' : this.controls.operatorMode}`,
           location: {
             hierarchy: [
               { id: 'stanton', displayName: 'Stanton' },
-              { id: 'crusader', displayName: 'Crusader' },
-              { id: 'orison', displayName: 'Orison' }
+              { id: this.controls.locationName.toLowerCase().replace(/\s+/g, '-'), displayName: this.controls.locationName }
             ],
             jurisdiction: { id: 'stanton', displayName: 'Stanton' },
             armisticeZone: this.ship.altitude < 80
@@ -226,14 +247,17 @@ export class SimulatorEngine {
           shields: { level: shieldLevel, faces: [...this.ship.shields] },
           health: this.ship.hull,
           masterMode: {
-            mode: this.controls.masterMode === 'SCM' ? 'VEHICLE_MASTER_MODE_SCM' : 'VEHICLE_MASTER_MODE_NAVIGATION',
-            spooled: true
+            mode: `VEHICLE_MASTER_MODE_${this.controls.masterMode}`,
+            spooled: !this.controls.masterModeSpooling
           },
           quantumTravel: {
             state: `QUANTUM_TRAVEL_STATE_${this.ship.qtState}`,
             spoolRatio: this.ship.spool,
             calibrationRatio: this.ship.calibration,
-            destination: this.ship.qtState === 'IDLE' ? undefined : { id: 'hurston', displayName: 'Hurston' },
+            destination:
+              this.ship.qtState === 'IDLE'
+                ? undefined
+                : { id: this.controls.quantumDestination.toLowerCase(), displayName: this.controls.quantumDestination },
             etaSeconds: this.ship.qtState === 'TRAVELING' ? this.ship.eta : undefined,
             remainingDistanceM: this.ship.qtState === 'TRAVELING' ? this.ship.eta * 180000 : undefined
           }

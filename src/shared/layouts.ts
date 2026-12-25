@@ -11,7 +11,8 @@ const pilot: LayoutItem[] = [
   { i: 'vitals', x: 0, y: 15, w: 6, h: 7, minW: 3, minH: 5 },
   { i: 'debug', x: 6, y: 15, w: 6, h: 7, minW: 3, minH: 5 },
   { i: 'crimestat', x: 0, y: 22, w: 6, h: 8, minW: 3, minH: 5 },
-  { i: 'contract', x: 6, y: 22, w: 6, h: 9, minW: 3, minH: 6 }
+  { i: 'contract', x: 6, y: 22, w: 6, h: 9, minW: 3, minH: 6 },
+  { i: 'itinerary', x: 0, y: 31, w: 12, h: 12, minW: 4, minH: 8 }
 ]
 
 const turret: LayoutItem[] = [
@@ -43,10 +44,11 @@ export const MODULE_CATALOG: Array<{ id: string; title: string }> = [
   { id: 'actions', title: 'Quick Action Pad' },
   { id: 'debug', title: 'Performance / System Readout' },
   { id: 'crimestat', title: 'CrimeStat Tracker' },
-  { id: 'contract', title: 'Contract Tracker' }
+  { id: 'contract', title: 'Contract Tracker' },
+  { id: 'itinerary', title: 'Co-Pilot Itinerary' }
 ]
 
-const TRACKER_MODULES = ['crimestat', 'contract']
+const TRACKER_MODULES = ['crimestat', 'contract', 'itinerary']
 
 export const DEFAULT_LAYOUTS: LayoutBook = {
   version: 1,
@@ -74,6 +76,11 @@ export function ensureTrackerModules(book: LayoutBook): LayoutBook {
     let y = layout.reduce((max, item) => Math.max(max, item.y + item.h), 0)
     for (const id of TRACKER_MODULES) {
       if (layout.some((item) => item.i === id)) continue
+      if (id === 'itinerary') {
+        layout.push({ i: id, x: 0, y, w: 12, h: 12, minW: 4, minH: 8 })
+        y += 12
+        continue
+      }
       layout.push({ i: id, x: id === 'crimestat' ? 0 : 6, y, w: 6, h: id === 'contract' ? 9 : 8, minW: 3, minH: 5 })
       if (id === 'contract') y += 9
     }

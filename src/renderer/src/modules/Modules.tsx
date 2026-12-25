@@ -112,7 +112,8 @@ export function FlightModule({ state, reducedMotion }: { state: CopilotState; re
   const speed = useSmoothed(flight?.speed, reducedMotion)
   const boost = useSmoothed(flight?.boostReserves, reducedMotion)
   if (!flight) return <Empty text="Flight instruments appear in a pilot or driver seat." />
-  const mode = flight.masterMode === 'SCM' ? 'scm' : 'nav'
+  const mode = flight.masterMode === 'SCM' ? 'scm' : flight.masterMode === 'STEALTH' ? 'stealth' : 'nav'
+  const operator = state.operatorMode && state.operatorMode !== 'FLIGHT' ? ` · ${state.operatorMode}` : ''
   return (
     <div className={`flight-board ${mode}`}>
       <RadialGauge label="SPD" value={speed} max={1200} unit="m/s" />
@@ -125,6 +126,7 @@ export function FlightModule({ state, reducedMotion }: { state: CopilotState; re
       </div>
       <div className={`mode-badge ${mode}`}>
         {flight.masterMode ?? 'MODE —'}
+        {operator}
         {flight.masterModeSpooled === false ? ' spooling' : ''}
       </div>
     </div>

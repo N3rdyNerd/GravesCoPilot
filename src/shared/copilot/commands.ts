@@ -22,7 +22,13 @@ export const COMMAND_CATALOG: CommandSpec[] = [
   { phrases: ['power off', 'ship power off'], actionName: 'v_power_toggle', desired: 'off', label: 'Power off' },
   { phrases: ['toggle power', 'power'], actionName: 'v_power_toggle', desired: 'toggle', label: 'Toggle power' },
   { phrases: ['master mode scm', 'scm mode', 'combat mode', 'switch to scm'], actionName: 'v_master_mode_set_scm', desired: 'on', label: 'Master mode SCM' },
-  { phrases: ['master mode nav', 'nav mode', 'navigation mode', 'switch to nav'], actionName: 'v_master_mode_cycle', desired: 'toggle', label: 'Master mode NAV' },
+  { phrases: ['master mode nav', 'nav mode', 'navigation mode', 'switch to nav'], actionName: 'v_master_mode_set_nav', desired: 'on', label: 'Master mode NAV' },
+  { phrases: ['stealth mode', 'master mode stealth'], actionName: 'v_master_mode_set_stealth', desired: 'on', label: 'Master mode stealth' },
+  { phrases: ['mining mode'], actionName: 'v_operator_mode_cycle_forward', desired: 'toggle', label: 'Mining mode' },
+  { phrases: ['salvage mode'], actionName: 'v_operator_mode_cycle_forward', desired: 'toggle', label: 'Salvage mode' },
+  { phrases: ['scanning mode', 'scan mode'], actionName: 'v_operator_mode_cycle_forward', desired: 'toggle', label: 'Scanning mode' },
+  { phrases: ['quantum mode', 'quantum navigation'], actionName: 'v_operator_mode_cycle_forward', desired: 'toggle', label: 'Quantum mode' },
+  { phrases: ['open starmap', 'starmap'], actionName: 'mobiglas', desired: 'toggle', label: 'Open Starmap' },
   { phrases: ['vtol', 'toggle vtol'], actionName: 'v_vtol_toggle', desired: 'toggle', label: 'Toggle VTOL' },
   { phrases: ['status report', 'status', 'report'], query: 'status', label: 'Status report' },
   { phrases: ['fuel check', 'fuel status', 'fuel'], query: 'fuel', label: 'Fuel check' },
@@ -69,7 +75,8 @@ export function parseCommand(utterance: string, keyphrase: string, requireKeyphr
         kind: 'action',
         phrase: rest,
         actionName: entry.spec.actionName,
-        desired: entry.spec.desired
+        desired: entry.spec.desired,
+        label: entry.spec.label
       }
     }
   }
@@ -117,14 +124,29 @@ export function shouldTriggerToggle(
 
 export function resolveActionName(requested: string, available: TriggerableAction[]): string {
   if (available.some((action) => action.actionName === requested)) return requested
-  if (requested === 'v_master_mode_cycle') {
+  if (requested === 'v_master_mode_cycle' || requested === 'v_master_mode_set_nav') {
     const nav = available.find((action) => /master_mode/.test(action.actionName) && /nav/i.test(action.actionName))
     if (nav) return nav.actionName
     const cycle = available.find((action) => /master_mode/.test(action.actionName))
     if (cycle) return cycle.actionName
   }
+  if (requested === 'mobiglas') {
+    const map = available.find((action) => /starmap|map|mobiglas/i.test(action.actionName))
+    if (map) return map.actionName
+  }
   return requested
 }
+
+export function operatorModeForLabel(label: string | undefined): SimulatorOperator | null {
+  if (!label) return null
+  if (/mining/i.test(label)) return 'MINING'
+  if (/salvage/i.test(label)) return 'SALVAGE'
+  if (/scan/i.test(label)) return 'SCANNING'
+  if (/quantum/i.test(label)) return 'QUANTUM_NAVIGATION'
+  return null
+}
+
+type SimulatorOperator = 'MINING' | 'SALVAGE' | 'SCANNING' | 'QUANTUM_NAVIGATION'
 
 function pct(value: number | null | undefined): string {
   if (value === null || value === undefined) return 'unknown'

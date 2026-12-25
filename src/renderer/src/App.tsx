@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import GridLayout, { WidthProvider, type Layout } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
@@ -20,9 +20,14 @@ import {
   ContractModule,
   hazardActive
 } from './modules/Modules'
+import { ItineraryModule } from './modules/ItineraryModule'
 import { VoiceOrb } from './components/VoiceOrb'
+import { SoundPackPanel } from './components/SoundPackPanel'
 import { applyAppearance } from './theme'
 import { usePrefersReducedMotion } from './hooks'
+import { actionForMode, deriveMode, headerModeActive, modeLabel } from '../../shared/modes'
+import { arriveIfMatched, courseMismatch, sampleItinerary } from '../../shared/itinerary'
+import { playChirp, playEvent, soundEventForCallout } from './audio'
 
 const Grid = WidthProvider(GridLayout)
 
@@ -39,7 +44,10 @@ export function App() {
   const [sinks, setSinks] = useState<MediaDeviceInfo[]>([])
   const [editing, setEditing] = useState(false)
   const [voicePhase, setVoicePhase] = useState<VoicePhase>('listening')
+  const [soundMatches, setSoundMatches] = useState<Record<string, string[]>>({})
   const reducedMotion = usePrefersReducedMotion(Boolean(config?.reducedMotion))
+  const lastArrival = useRef('')
+  const lastMismatch = useRef('')
 
   useEffect(() => {
     void window.graves.getConfig().then((next) => {
@@ -58,9 +66,22 @@ export function App() {
       window.graves.onActions(setActions),
       window.graves.onSpeak((text) => {
         setVoicePhase('speaking')
-        void window.graves.getConfig().then((latest) => speak(text, latest, () => setVoicePhase(latest.triggerMode === 'ptt' ? 'idle' : 'listening')))
+        void window.graves.getConfig().then(async (latest) => {
+          const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
+          const played = await playEvent('command_ack', latest, matches)
+          if (!played || latest.ttsFallback) await speak(text, latest)
+          setVoicePhase(latest.triggerMode === 'ptt' ? 'idle' : 'listening')
+        })
       }),
-      window.graves.onCallout((event) => setLog((prev) => [`⚠ ${event.text}`, ...prev].slice(0, 12))),
+      window.graves.onCallout((event) => {
+        setLog((prev) => [`⚠ ${event.text}`, ...prev].slice(0, 12))
+        void window.graves.getConfig().then(async (latest) => {
+          const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
+          const played = await playEvent(soundEventForCallout(event.id), latest, matches)
+          if (!played || latest.ttsFallback) await speak(event.text, latest)
+          setVoicePhase(latest.triggerMode === 'ptt' ? 'idle' : 'listening')
+        })
+      }),
       window.graves.onConfig((next) => {
         setConfig(next)
         applyAppearance(next.theme, next.reducedMotion)
@@ -73,14 +94,42 @@ export function App() {
     void navigator.mediaDevices?.enumerateDevices?.().then((devices) => {
       setSinks(devices.filter((device) => device.kind === 'audiooutput'))
     })
+    void window.graves.scanSoundPack().then((result) => setSoundMatches(result.matches))
     return () => {
       offs.forEach((off) => off())
       window.speechSynthesis.removeEventListener('voiceschanged', loadVoices)
     }
   }, [])
 
-  const context: SeatContext = config?.pinLayout ? config.pinnedContext : (state?.context ?? 'pilot')
+  const context: SeatContext = config?.autoSwitchMode
+    ? (state?.context ?? 'pilot')
+    : config?.pinLayout
+      ? config.pinnedContext
+      : (state?.context ?? 'pilot')
   const layout = useMemo(() => (config ? layoutFor(config.layouts, context === 'menu' ? 'on-foot' : context) : []), [config, context])
+  const mode = config?.autoSwitchMode ? deriveMode(state) : (config?.manualMode ?? 'scm')
+  const spooling = state?.flight?.masterModeSpooled === false
+
+  useEffect(() => {
+    if (!config || !state) return
+    const arrived = arriveIfMatched(state, config.itinerary)
+    if (arrived.announcement && lastArrival.current !== arrived.announcement) {
+      lastArrival.current = arrived.announcement
+      void window.graves.updateConfig({ itinerary: arrived.itinerary }).then(setConfig)
+      void speak(arrived.announcement, config)
+      void playEvent('itinerary_arrived', config, soundMatches)
+      setLog((prev) => [arrived.announcement!, ...prev].slice(0, 12))
+    }
+    if (courseMismatch(state, config.itinerary)) {
+      const key = `${state.quantum?.destination}|${config.itinerary.activeIndex}`
+      setLog((prev) => (prev[0]?.includes('Course mismatch') ? prev : [`Course mismatch: ${state.quantum?.destination}`, ...prev].slice(0, 12)))
+      if (lastMismatch.current !== key) {
+        lastMismatch.current = key
+        void playEvent('itinerary_mismatch', config, soundMatches)
+        if (config.ttsFallback) void speak(`Course mismatch. Quantum destination is ${state.quantum?.destination}.`, config)
+      }
+    }
+  }, [state?.vitals?.location, state?.quantum?.destination, config?.itinerary.activeIndex])
 
   if (!config) return <div className="boot">Starting GravesCoPilot…</div>
 
@@ -110,7 +159,8 @@ export function App() {
   }
 
   return (
-    <div className={`app ${hazardActive(state) ? 'hazard' : ''}`}>
+    <div className={`app mode-${mode} ${hazardActive(state) ? 'hazard' : ''}`}>
+      {spooling && !reducedMotion && <i className="mode-sweep" />}
       <header className="topbar">
         <div>
           <p className="eyebrow">Graves Collective</p>
@@ -126,6 +176,17 @@ export function App() {
               {status?.simulator ? 'Simulator' : `${status?.host}:${status?.port}`} · {status?.framesPerSecond ?? 0} fps · {state?.context ?? '—'}
             </span>
           </div>
+        </div>
+        <div className="mode-bar">
+          {(['nav', 'scm', 'stealth', 'mining', 'salvage', 'scanning', 'quantum'] as const).map((entry) => (
+            <button
+              key={entry}
+              className={headerModeActive(entry, state, config.manualMode, config.autoSwitchMode) ? 'on' : ''}
+              onClick={() => void switchMode(entry, config, save)}
+            >
+              {modeLabel(entry)}
+            </button>
+          ))}
         </div>
         <nav>
           <label className="theme-switch">
@@ -150,8 +211,16 @@ export function App() {
           <div className="toolbar">
             <span>
               Layout: <b>{context}</b>
-              {config.pinLayout ? ' (pinned)' : ' (auto)'}
+              {config.autoSwitchMode ? ' (auto mode)' : config.pinLayout ? ' (pinned)' : ' (auto)'}
             </span>
+            <label>
+              <input
+                type="checkbox"
+                checked={config.autoSwitchMode}
+                onChange={(event) => void save({ autoSwitchMode: event.target.checked })}
+              />{' '}
+              Auto-Switch Mode
+            </label>
             <label>
               <input type="checkbox" checked={editing} onChange={(event) => setEditing(event.target.checked)} /> Edit layout
             </label>
@@ -199,7 +268,7 @@ export function App() {
               ))}
           </div>
           <Grid
-            key={context}
+            key={`${context}-${mode}`}
             className={`canvas swap ${reducedMotion ? 'reduced' : ''}`}
             cols={12}
             rowHeight={28}
@@ -219,7 +288,7 @@ export function App() {
                     <button onClick={() => void onLayout(layout.filter((entry) => entry.i !== item.i))}>Remove</button>
                   )}
                 </div>
-                <div className="module-body">{renderModule(item.i, state, actions, reducedMotion)}</div>
+                <div className="module-body">{renderModule(item.i, state, actions, reducedMotion, config, save)}</div>
               </div>
             ))}
           </Grid>
@@ -227,7 +296,7 @@ export function App() {
       )}
 
       {panel === 'simulator' && sim && (
-        <section className="panel">
+        <section className="panel sim-panel">
           <h2>Simulator / Mock Mode</h2>
           <p>Drive the same normalized state the live gRPC stream uses. No Star Citizen required.</p>
           <label className="switch">
@@ -282,8 +351,73 @@ export function App() {
               >
                 <option value="SCM">SCM</option>
                 <option value="NAVIGATION">NAV</option>
+                <option value="STEALTH">Stealth</option>
               </select>
             </label>
+            <Toggle
+              label="Master mode spooling"
+              value={sim.masterModeSpooling}
+              onChange={(masterModeSpooling) => void window.graves.setSimulator({ masterModeSpooling }).then(setSim)}
+            />
+            <label>
+              Operator mode
+              <select
+                value={sim.operatorMode}
+                onChange={(event) =>
+                  void window.graves.setSimulator({ operatorMode: event.target.value as SimulatorControls['operatorMode'] }).then(setSim)
+                }
+              >
+                {['FLIGHT', 'COMBAT', 'TURRET', 'MISSILE', 'SCANNING', 'MINING', 'QUANTUM_NAVIGATION', 'REFUEL', 'SALVAGE'].map((entry) => (
+                  <option key={entry} value={entry}>{entry}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Locomotion
+              <select
+                value={sim.locomotion}
+                onChange={(event) =>
+                  void window.graves.setSimulator({ locomotion: event.target.value as SimulatorControls['locomotion'] }).then(setSim)
+                }
+              >
+                <option value="SEATED">Seated</option>
+                <option value="ON_FOOT">On Foot</option>
+                <option value="EVA">EVA</option>
+              </select>
+            </label>
+            <label>
+              Location
+              <input
+                value={sim.locationName}
+                onChange={(event) => void window.graves.setSimulator({ locationName: event.target.value }).then(setSim)}
+              />
+            </label>
+            <label>
+              Quantum destination
+              <input
+                value={sim.quantumDestination}
+                onChange={(event) => void window.graves.setSimulator({ quantumDestination: event.target.value }).then(setSim)}
+              />
+            </label>
+            <button onClick={() => void save({ itinerary: sampleItinerary() })}>Load sample itinerary</button>
+            <button
+              onClick={() => {
+                const next = config.itinerary.stops[config.itinerary.activeIndex]
+                if (!next) return
+                void window.graves.setSimulator({ locationName: next.name, quantumJump: false }).then(setSim)
+              }}
+            >
+              Arrive at active leg
+            </button>
+            <button
+              onClick={() =>
+                void window.graves
+                  .setSimulator({ quantumJump: true, quantumDestination: 'Port Tressler' })
+                  .then(setSim)
+              }
+            >
+              Test course mismatch
+            </button>
             <label>
               CrimeStat
               <input
@@ -351,7 +485,11 @@ export function App() {
           </p>
           <button onClick={() => void window.graves.reconnect()}>Reconnect</button>
 
-          <h2>Voice co-pilot</h2>
+          <h2>Voice / Co-Pilot Audio</h2>
+          <label className="switch">
+            <input type="checkbox" checked={config.autoSwitchMode} onChange={(event) => void save({ autoSwitchMode: event.target.checked })} />
+            Auto-Switch Mode
+          </label>
           <label>
             Wake keyphrase
             <input value={config.keyphrase} onChange={(event) => void save({ keyphrase: event.target.value })} />
@@ -382,15 +520,32 @@ export function App() {
             </select>
           </label>
           <label>
-            TTS voice
+            Voice Picker
             <select value={config.ttsVoice} onChange={(event) => void save({ ttsVoice: event.target.value })}>
               <option value="">System default</option>
               {voices.map((voice) => (
                 <option key={voice.name} value={voice.name}>
-                  {voice.name}
+                  {voice.name} ({voice.lang})
                 </option>
               ))}
             </select>
+          </label>
+          <label>
+            Rate {config.ttsRate.toFixed(2)}
+            <input type="range" min={0.5} max={2} step={0.05} value={config.ttsRate} onChange={(event) => void save({ ttsRate: Number(event.target.value) })} />
+          </label>
+          <label>
+            Pitch {config.ttsPitch.toFixed(2)}
+            <input type="range" min={0} max={2} step={0.05} value={config.ttsPitch} onChange={(event) => void save({ ttsPitch: Number(event.target.value) })} />
+          </label>
+          <label>
+            Volume {Math.round(config.ttsVolume * 100)}%
+            <input type="range" min={0} max={1} step={0.05} value={config.ttsVolume} onChange={(event) => void save({ ttsVolume: Number(event.target.value) })} />
+          </label>
+          <button onClick={() => void speak('Graves co-pilot online. Systems nominal.', config)}>Test Voice</button>
+          <label className="switch">
+            <input type="checkbox" checked={config.commsFilter} onChange={(event) => void save({ commsFilter: event.target.checked })} />
+            Cockpit Comms Filter
           </label>
           <label>
             Audio output
@@ -404,6 +559,8 @@ export function App() {
             </select>
           </label>
           <p className="help">Callouts use the Web Speech API. On Windows, SAPI voices appear in the list. Route them with the output picker when the browser engine supports setSinkId.</p>
+
+          <SoundPackPanel config={config} save={save} />
 
           <h2>Thresholds</h2>
           <div className="sim-grid">
@@ -460,7 +617,14 @@ export function App() {
   )
 }
 
-function renderModule(id: string, state: CopilotState | null, actions: TriggerableAction[], reducedMotion: boolean) {
+function renderModule(
+  id: string,
+  state: CopilotState | null,
+  actions: TriggerableAction[],
+  reducedMotion: boolean,
+  config: AppConfig,
+  save: (patch: Partial<AppConfig>) => Promise<void>
+) {
   if (!state) return <p className="empty">Waiting for telemetry…</p>
   switch (id) {
     case 'shields':
@@ -485,9 +649,27 @@ function renderModule(id: string, state: CopilotState | null, actions: Triggerab
       return <CrimeStatModule state={state} />
     case 'contract':
       return <ContractModule state={state} />
+    case 'itinerary':
+      return <ItineraryModule state={state} itinerary={config.itinerary} onChange={(itinerary) => void save({ itinerary })} />
     default:
       return null
   }
+}
+
+async function switchMode(mode: string, _config: AppConfig, save: (patch: Partial<AppConfig>) => Promise<void>): Promise<void> {
+  await save({ manualMode: mode })
+  const operator =
+    mode === 'mining' ? 'MINING' :
+    mode === 'salvage' ? 'SALVAGE' :
+    mode === 'scanning' ? 'SCANNING' :
+    mode === 'quantum' ? 'QUANTUM_NAVIGATION' :
+    null
+  if (operator) {
+    await window.graves.switchOperatorMode(operator)
+    return
+  }
+  const action = actionForMode(mode)
+  if (action) await window.graves.trigger(action)
 }
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
@@ -499,20 +681,23 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
   )
 }
 
-function speak(text: string, config: AppConfig | null, onEnd?: () => void): void {
+async function speak(text: string, config: AppConfig | null, onEnd?: () => void): Promise<void> {
   if (!config || config.verbosity === 'muted') {
     onEnd?.()
     return
   }
-  const utterance = new SpeechSynthesisUtterance(text)
-  const voice = window.speechSynthesis.getVoices().find((entry) => entry.name === config.ttsVoice)
-  if (voice) utterance.voice = voice
-  utterance.onend = () => onEnd?.()
-  window.speechSynthesis.cancel()
-  window.speechSynthesis.speak(utterance)
-  if (config.audioSinkId) {
-    const audio = document.querySelector('audio')
-    const sinkAudio = audio as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }
-    void sinkAudio?.setSinkId?.(config.audioSinkId)
-  }
+  if (config.commsFilter) await playChirp('open', config.ttsVolume)
+  await new Promise<void>((resolve) => {
+    const utterance = new SpeechSynthesisUtterance(text)
+    const voice = window.speechSynthesis.getVoices().find((entry) => entry.name === config.ttsVoice)
+    if (voice) utterance.voice = voice
+    utterance.rate = config.ttsRate
+    utterance.pitch = config.ttsPitch
+    utterance.volume = config.ttsVolume
+    utterance.onend = () => resolve()
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(utterance)
+  })
+  if (config.commsFilter) await playChirp('close', config.ttsVolume)
+  onEnd?.()
 }

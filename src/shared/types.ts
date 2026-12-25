@@ -87,7 +87,10 @@ export interface VitalsState {
   uec: number | null
   crimeStat: number | null
   location: string | null
+  locationHierarchy: string[]
   jurisdiction: string | null
+  locomotion: string | null
+  operatorMode: string | null
   playerName: string | null
 }
 
@@ -143,6 +146,8 @@ export interface CopilotState {
   debug: DebugState | null
   seatName: string | null
   crewRole: string | null
+  operatorMode: string | null
+  locomotion: string | null
 }
 
 export interface TriggerableAction {
@@ -199,6 +204,32 @@ export interface AppConfig {
   thresholds: CalloutThresholds
   theme: ThemeId
   reducedMotion: boolean
+  autoSwitchMode: boolean
+  manualMode: string
+  ttsRate: number
+  ttsPitch: number
+  ttsVolume: number
+  commsFilter: boolean
+  soundPackPath: string
+  soundPackEnabled: boolean
+  ttsFallback: boolean
+  soundPackOverrides: Record<string, string>
+  voiceAttackPath: string
+  voiceAttackEnabled: boolean
+  voiceAttackCommands: Record<string, string>
+  itinerary: Itinerary
+}
+
+export interface ItineraryStop {
+  id: string
+  name: string
+  done: boolean
+}
+
+export interface Itinerary {
+  name: string
+  stops: ItineraryStop[]
+  activeIndex: number
 }
 
 export interface CalloutThresholds {
@@ -229,6 +260,7 @@ export interface ParsedCommand {
   actionName?: string
   query?: StatusQuery
   desired?: 'on' | 'off' | 'toggle'
+  label?: string
 }
 
 export type StatusQuery =

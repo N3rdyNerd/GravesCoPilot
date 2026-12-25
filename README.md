@@ -189,6 +189,15 @@ npm run dist
 
 That writes `dist/GravesCoPilot-Setup.exe`.
 
+## Release notes
+
+### 0.1.0-alpha.4
+
+- Cockpit mode bar follows Master Mode, Operator Mode, and locomotion, with a spool sweep while the master mode is changing.
+- Voice picker, rate/pitch/volume, and an optional cockpit comms filter.
+- Co-Pilot Itinerary panel with Stanton/Pyro presets, arrival checks, and a course-mismatch warning.
+- Local HCS-compatible sound-pack loader. Pack audio stays on your machine; nothing copyrighted is bundled.
+
 ## License
 
 GravesCoPilot original code is Apache-2.0. The vendored CIG `.proto` files
