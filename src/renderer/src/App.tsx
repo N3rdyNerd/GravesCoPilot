@@ -39,6 +39,7 @@ import { WhisperMic } from './whisper-mic'
 import { reflexModeLabel } from '../../shared/reflex'
 import { COMMAND_CATALOG } from '../../shared/copilot/commands'
 import type { LearnedPhrase, ReflexSettings, SpeechEngineId } from '../../shared/types'
+import type { UpdaterStatus } from '../../shared/updater'
 
 const Grid = WidthProvider(GridLayout)
 
@@ -68,6 +69,7 @@ export function App() {
   const [micLevel, setMicLevel] = useState(0)
   const [micDevices, setMicDevices] = useState<MediaDeviceInfo[]>([])
   const [whisperTest, setWhisperTest] = useState('')
+  const [updaterStatus, setUpdaterStatus] = useState<UpdaterStatus | null>(null)
 
   useEffect(() => {
     void window.graves.getConfig().then((next) => {
@@ -143,7 +145,8 @@ export function App() {
       window.graves.onWhisperStatus(setWhisperStatus),
       window.graves.onWhisperListen((listening) => {
         void syncWhisperMic(listening, whisperMic.current, () => window.graves.getConfig(), setMicLevel)
-      })
+      }),
+      window.graves.onUpdaterStatus(setUpdaterStatus)
     ]
     const loadVoices = () => setVoices(window.speechSynthesis.getVoices())
     loadVoices()
@@ -166,6 +169,7 @@ export function App() {
     })
     void window.graves.getNettyStatus().then(setNettyStatus)
     void window.graves.getMarkState().then(setMark)
+    void window.graves.getUpdaterStatus().then(setUpdaterStatus)
     return () => {
       offs.forEach((off) => off())
       window.speechSynthesis.removeEventListener('voiceschanged', loadVoices)
@@ -244,6 +248,20 @@ export function App() {
   return (
     <div className={`app mode-${mode} ${hazardActive(state) ? 'hazard' : ''}`}>
       {spooling && !reducedMotion && <i className="mode-sweep" />}
+      {(updaterStatus?.state === 'downloading' || updaterStatus?.state === 'downloaded' || updaterStatus?.state === 'available') && (
+        <div className="update-banner">
+          <span>
+            {updaterStatus.state === 'downloaded'
+              ? `Update ${updaterStatus.availableVersion ?? ''} is ready.`
+              : updaterStatus.state === 'downloading'
+                ? `Downloading update ${Math.round(updaterStatus.percent ?? 0)}%`
+                : updaterStatus.message}
+          </span>
+          {updaterStatus.state === 'downloaded' && (
+            <button onClick={() => void window.graves.installUpdate()}>Restart & Update</button>
+          )}
+        </div>
+      )}
       <header className="topbar">
         <div>
           <p className="eyebrow" title={APP_EXPANSION}>{APP_ORG} · {APP_EXPANSION}</p>
@@ -593,6 +611,13 @@ export function App() {
 
       {panel === 'settings' && (
         <section className="panel settings">
+          <h2>Updates</h2>
+          <p className="help">Current version {updaterStatus?.version ?? '—'}. {updaterStatus?.message ?? 'Update status unavailable.'}</p>
+          <button onClick={() => void window.graves.checkForUpdates().then(setUpdaterStatus)}>Check for Updates</button>
+          {updaterStatus?.state === 'downloaded' && (
+            <button onClick={() => void window.graves.installUpdate()}>Restart & Update</button>
+          )}
+
           <h2>Appearance</h2>
           <label>
             Theme

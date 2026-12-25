@@ -38,4 +38,8 @@ nsis:
   allowToChangeInstallationDirectory: true
   artifactName: ORBIT-CoPilot-Setup.exe
   shortcutName: O.R.B.I.T. CoPilot
-publish: null
+publish:
+  - provider: github
+    owner: N3rdyNerd
+    repo: GravesCoPilot
+    releaseType: prerelease

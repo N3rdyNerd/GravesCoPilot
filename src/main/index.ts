@@ -28,6 +28,7 @@ import { WhisperEngine } from './whisper'
 import { resolveSpeechEngine } from '../shared/speech-engine'
 import { formatWhisperCapture, formatWhisperEmpty, formatWhisperError, measure } from '../shared/vad'
 import { pcmFromIpc } from '../shared/speech-engine'
+import { AppUpdater } from './updater'
 
 let cockpit: BrowserWindow | null = null
 let overlay: BrowserWindow | null = null
@@ -37,6 +38,7 @@ let telemetry: TelemetryService
 const speech = new SpeechListener()
 const nettyPack = new NettyPack()
 const whisper = new WhisperEngine()
+const updater = new AppUpdater((status) => broadcast('updater:status', status))
 let pttDown = false
 let eventLog: EventLogEntry[] = []
 let speechArmed = false
@@ -360,6 +362,12 @@ function bindIpc(): void {
   ipcMain.handle('soundpack:voiceattack', (_event, command: string) => {
     fireVoiceAttack(store.get().voiceAttackPath, command)
   })
+  ipcMain.handle('updater:getStatus', () => updater.status)
+  ipcMain.handle('updater:check', () => updater.check())
+  ipcMain.handle('updater:install', () => {
+    updater.install()
+    return updater.status
+  })
 }
 
 app.whenReady().then(() => {
@@ -405,6 +413,7 @@ app.whenReady().then(() => {
   registerHotkeys()
   telemetry.start()
   startSpeech()
+  updater.start()
 })
 
 app.on('before-quit', () => {

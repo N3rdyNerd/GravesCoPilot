@@ -296,6 +296,15 @@ h1, h2 { margin: 0; }
 .mic-meter i { display: block; height: 100%; background: #7ad7ff; }
 .mic-meter b { position: absolute; top: -2px; width: 2px; height: 16px; background: #ffb347; }
 .reflex-rule, .learned-row { display: grid; gap: 6px; margin: 8px 0; }
+.update-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg-2) 80%, #123);
+}
 .event-log-list time, .event-log-list b { color: var(--muted); }
 .command-ref { display: grid; gap: 8px; }
 .command-ref-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 6px; }

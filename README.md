@@ -194,6 +194,7 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 ### 0.1.0-alpha.8.2
 
 - Local Whisper no longer sends `task` or `language` to the English-only `whisper-tiny.en` model, so Test Whisper and live listening can transcribe instead of failing immediately.
+- The installed app checks GitHub for a newer pre-release, downloads it in the background, and can restart to install. After this build, later updates no longer need a manual installer.
 
 ### 0.1.0-alpha.8.1
 

@@ -62,7 +62,11 @@ const api = {
   onWhisperStatus: (handler: (status: { ready: boolean; downloading: boolean; progress: number; message: string }) => void) =>
     subscribe('whisper:status', handler),
   onWhisperListen: (handler: (listening: boolean) => void) => subscribe('voice:whisper-listen', handler),
-  getWhisperListen: (): Promise<boolean> => ipcRenderer.invoke('whisper:listen')
+  getWhisperListen: (): Promise<boolean> => ipcRenderer.invoke('whisper:listen'),
+  getUpdaterStatus: (): Promise<import('../shared/updater').UpdaterStatus> => ipcRenderer.invoke('updater:getStatus'),
+  checkForUpdates: (): Promise<import('../shared/updater').UpdaterStatus> => ipcRenderer.invoke('updater:check'),
+  installUpdate: (): Promise<import('../shared/updater').UpdaterStatus> => ipcRenderer.invoke('updater:install'),
+  onUpdaterStatus: (handler: (status: import('../shared/updater').UpdaterStatus) => void) => subscribe('updater:status', handler)
 }
 
 function subscribe<T>(channel: string, handler: (payload: T) => void): () => void {
