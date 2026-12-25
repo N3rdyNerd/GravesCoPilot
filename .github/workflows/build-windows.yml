@@ -1,0 +1,80 @@
+name: Build Windows installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Optional tag to publish as a GitHub pre-release after the installer builds
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Confirm the NSIS installer and update feed exist
+        shell: pwsh
+        run: |
+          $required = @(
+            'dist/ORBIT-CoPilot-Setup.exe',
+            'dist/ORBIT-CoPilot-Setup.exe.blockmap',
+            'dist/latest.yml'
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path $path)) {
+              Get-ChildItem dist -Recurse | Format-Table Name, Length
+              throw "$path was not produced"
+            }
+          }
+          $feed = Get-Content 'dist/latest.yml' -Raw
+          if ($feed -notmatch 'ORBIT-CoPilot-Setup\.exe') {
+            throw 'latest.yml does not reference ORBIT-CoPilot-Setup.exe'
+          }
+          Get-Item $required | Format-List Name, Length, FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ORBIT-CoPilot-Setup
+          path: |
+            dist/ORBIT-CoPilot-Setup.exe
+            dist/ORBIT-CoPilot-Setup.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+      - name: Publish GitHub pre-release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.release_tag }}
+        run: |
+          $notes = @"
+          O.R.B.I.T. CoPilot Windows preview from this build.
+
+          Download ORBIT-CoPilot-Setup.exe and run it on Windows 10/11.
+          Simulator Mode is on by default so you can try the cockpit without Star Citizen.
+
+          This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.
+          "@
+          $existing = gh release view $env:RELEASE_TAG --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG dist/ORBIT-CoPilot-Setup.exe dist/ORBIT-CoPilot-Setup.exe.blockmap dist/latest.yml --clobber
+            gh release edit $env:RELEASE_TAG --draft=false --prerelease --title "O.R.B.I.T. CoPilot $env:RELEASE_TAG" --notes $notes
+          } else {
+            gh release create $env:RELEASE_TAG dist/ORBIT-CoPilot-Setup.exe dist/ORBIT-CoPilot-Setup.exe.blockmap dist/latest.yml --draft=false --prerelease --title "O.R.B.I.T. CoPilot $env:RELEASE_TAG" --notes $notes --target $env:GITHUB_SHA
+          }

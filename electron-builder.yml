@@ -1,0 +1,45 @@
+appId: com.gravescollective.copilot
+productName: O.R.B.I.T. CoPilot
+copyright: Copyright © 2026 Graves Collective
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**/*
+  - proto/**/*
+  - src/speech/**/*
+  - package.json
+extraResources:
+  - from: proto
+    to: proto
+  - from: src/speech
+    to: speech
+  - from: LICENSE-CIG.txt
+    to: LICENSE-CIG.txt
+  - from: resources/voice-packs/netty
+    to: voice-packs/netty
+asarUnpack:
+  - proto/**/*
+  - src/speech/**/*
+  - node_modules/onnxruntime-node/**/*
+  - node_modules/onnxruntime-web/**/*
+  - node_modules/@huggingface/transformers/**/*
+  - node_modules/sharp/**/*
+  - node_modules/@img/**/*
+  - '**/*.node'
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: ORBIT-CoPilot-Setup.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ORBIT-CoPilot-Setup.exe
+  shortcutName: O.R.B.I.T. CoPilot
+publish:
+  - provider: github
+    owner: N3rdyNerd
+    repo: GravesCoPilot
+    releaseType: prerelease

@@ -1,0 +1,1218 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import GridLayout, { WidthProvider, type Layout } from 'react-grid-layout'
+import 'react-grid-layout/css/styles.css'
+import 'react-resizable/css/styles.css'
+import { MODULE_CATALOG, ensureTrackerModules, layoutFor } from '../../shared/layouts'
+import { THEMES } from '../../shared/themes'
+import type { AppConfig, ConnectionStatus, CopilotState, SeatContext, ThemeId, TriggerableAction, VoicePhase } from '../../shared/types'
+import type { SimulatorControls } from '../../shared/simulator/engine'
+import {
+  ActionsModule,
+  DebugModule,
+  FlightModule,
+  FuelModule,
+  HullModule,
+  QuantumModule,
+  ShieldsModule,
+  VitalsModule,
+  WeaponsModule,
+  CrimeStatModule,
+  ContractModule,
+  hazardActive
+} from './modules/Modules'
+import { ItineraryModule } from './modules/ItineraryModule'
+import { VoiceOrb } from './components/VoiceOrb'
+import { SoundPackPanel } from './components/SoundPackPanel'
+import { CommandReference } from './components/CommandReference'
+import { EventLogPanel } from './components/EventLogPanel'
+import type { EventLogEntry } from '../../shared/event-log'
+import { PowerModule } from './modules/PowerModule'
+import { shouldSpeakTts } from '../../shared/audio-policy'
+import { applyAppearance } from './theme'
+import { APP_EXPANSION, APP_NAME, APP_ORG } from '../../shared/branding'
+import { usePrefersReducedMotion } from './hooks'
+import { deriveMode } from '../../shared/modes'
+import { arriveIfMatched, courseMismatch, sampleItinerary } from '../../shared/itinerary'
+import { playEvent, soundEventForCallout, speakLine } from './audio'
+import { voicePriorityFor } from '../../shared/audio-channel'
+import { WhisperMic } from './whisper-mic'
+import { reflexModeLabel } from '../../shared/reflex'
+import { COMMAND_CATALOG } from '../../shared/copilot/commands'
+import type { BridgeModeId, LayoutMode, LearnedPhrase, ListenMode, ReflexSettings, SpeechEngineId, WhisperThreadPreset } from '../../shared/types'
+import { BRIDGE_MODES, deriveBridgeMode } from '../../shared/bridge'
+import { CuratedBridge } from './bridge/CuratedBridge'
+import { HelmetVisor } from './bridge/HelmetVisor'
+import { RunTracker } from './bridge/RunTracker'
+import { QUICK_COMMANDS, isGroundBridge, switchboardFor } from '../../shared/bridge'
+import { DockingPanel, FuelVitalsPanel, LocationPanel, QuantumPanel, Tile } from './bridge/BridgePanels'
+import type { UpdaterStatus } from '../../shared/updater'
+
+const Grid = WidthProvider(GridLayout)
+
+export function App() {
+  const [config, setConfig] = useState<AppConfig | null>(null)
+  const [state, setState] = useState<CopilotState | null>(null)
+  const [status, setStatus] = useState<ConnectionStatus | null>(null)
+  const [actions, setActions] = useState<TriggerableAction[]>([])
+  const [sim, setSim] = useState<SimulatorControls | null>(null)
+  const [panel, setPanel] = useState<'cockpit' | 'settings' | 'simulator' | 'commands' | 'logs'>('cockpit')
+  const [eventLog, setEventLog] = useState<EventLogEntry[]>([])
+  const [speechStatus, setSpeechStatus] = useState<{ state: string; message: string } | null>(null)
+  const [mark, setMark] = useState<{ armed: boolean; label: string | null; remainingMs: number }>({ armed: false, label: null, remainingMs: 0 })
+  const [nettyStatus, setNettyStatus] = useState<{ present: boolean; filledSlots: number; clipCount: number; name: string | null } | null>(null)
+  const [command, setCommand] = useState('')
+  const [log, setLog] = useState<string[]>([])
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [sinks, setSinks] = useState<MediaDeviceInfo[]>([])
+  const [editing, setEditing] = useState(false)
+  const [voicePhase, setVoicePhase] = useState<VoicePhase>('listening')
+  const [soundMatches, setSoundMatches] = useState<Record<string, string[]>>({})
+  const reducedMotion = usePrefersReducedMotion(Boolean(config?.reducedMotion))
+  const lastArrival = useRef('')
+  const lastMismatch = useRef('')
+  const whisperMic = useRef(new WhisperMic())
+  const [whisperStatus, setWhisperStatus] = useState<{ ready: boolean; downloading: boolean; progress: number; message: string } | null>(null)
+  const [micLevel, setMicLevel] = useState(0)
+  const [micDevices, setMicDevices] = useState<MediaDeviceInfo[]>([])
+  const [whisperTest, setWhisperTest] = useState('')
+  const [updaterStatus, setUpdaterStatus] = useState<UpdaterStatus | null>(null)
+  const [pttHeld, setPttHeld] = useState(false)
+
+  useEffect(() => {
+    void window.graves.getConfig().then((next) => {
+      const migrated = { ...next, layouts: ensureTrackerModules(next.layouts) }
+      setConfig(migrated)
+      applyAppearance(migrated.theme, migrated.reducedMotion)
+      if (JSON.stringify(migrated.layouts) !== JSON.stringify(next.layouts)) void window.graves.updateConfig({ layouts: migrated.layouts })
+    })
+    void window.graves.getSnapshot().then((snap) => {
+      setState(snap.state)
+      setStatus(snap.status)
+      setActions(snap.actions)
+    })
+    void window.graves.getSimulator().then(setSim)
+    const offs = [
+      window.graves.onState(setState),
+      window.graves.onStatus(setStatus),
+      window.graves.onActions(setActions),
+      window.graves.onSpeak((payload) => {
+        const text = typeof payload === 'string' ? payload : payload.text
+        const soundEvent = typeof payload === 'string' ? 'ack_generic' : payload.soundEvent ?? 'ack_generic'
+        setVoicePhase('speaking')
+        void window.graves.getConfig().then(async (latest) => {
+          const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
+          window.speechSynthesis.cancel()
+          const played = await playEvent(soundEvent, latest, matches, voicePriorityFor(soundEvent))
+          if (played.dropped) void window.graves.addEventLog('audio', `${soundEvent} dropped: Netty already speaking`)
+          else if (played.played) void window.graves.addEventLog('audio', `${soundEvent} clip ${played.clip}`)
+          else if (shouldSpeakTts(played.played, latest)) {
+            void window.graves.addEventLog('audio', `${soundEvent} TTS "${text}"`)
+            await speakLine(text, latest, voicePriorityFor(soundEvent))
+          } else void window.graves.addEventLog('audio', `${soundEvent} skipped: no clip & TTS fallback off`)
+          setVoicePhase(await idlePhase(latest.triggerMode))
+        })
+      }),
+      window.graves.onCallout((event) => {
+        setLog((prev) => [`⚠ ${event.text}`, ...prev].slice(0, 12))
+        void window.graves.getConfig().then(async (latest) => {
+          const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
+          window.speechSynthesis.cancel()
+          const slot = soundEventForCallout(event.id)
+          const played = await playEvent(slot, latest, matches, voicePriorityFor(slot, event.critical))
+          if (played.dropped) void window.graves.addEventLog('audio', `${event.id} → ${slot} dropped: Netty already speaking`)
+          else if (played.played) void window.graves.addEventLog('audio', `${event.id} → ${slot} clip ${played.clip}`)
+          else if (shouldSpeakTts(played.played, latest)) {
+            void window.graves.addEventLog('audio', `${event.id} → ${slot} TTS "${event.text}"`)
+            await speakLine(event.text, latest, voicePriorityFor(slot, event.critical))
+          } else void window.graves.addEventLog('audio', `${event.id} → ${slot} skipped: no clip & TTS fallback off`)
+          setVoicePhase(await idlePhase(latest.triggerMode))
+        })
+      }),
+      window.graves.onConfig((next) => {
+        setConfig({ ...next, layouts: ensureTrackerModules(next.layouts) })
+        applyAppearance(next.theme, next.reducedMotion)
+        void window.graves.getWhisperListen().then((listening) => {
+          if (!listening) return
+          whisperMic.current.stop()
+          void syncWhisperMic(true, whisperMic.current, async () => next, setMicLevel)
+        })
+      }),
+      window.graves.onVoicePhase(setVoicePhase),
+      window.graves.onMark((next) => {
+        setMark({ armed: next.armed, label: next.label, remainingMs: next.timeoutMs ?? 0 })
+        setVoicePhase(next.armed ? 'armed' : 'listening')
+      }),
+      window.graves.onEventLog(setEventLog),
+      window.graves.onSpeechStatus((status) => {
+        setSpeechStatus(status)
+        if (status.state === 'error') setVoicePhase('error')
+        if (status.state === 'starting') setVoicePhase('starting')
+        if (status.state === 'listening') setVoicePhase('listening')
+      }),
+      window.graves.onWhisperStatus(setWhisperStatus),
+      window.graves.onWhisperListen((listening) => {
+        void syncWhisperMic(listening, whisperMic.current, () => window.graves.getConfig(), setMicLevel)
+      }),
+      window.graves.onUpdaterStatus(setUpdaterStatus),
+      window.graves.onPtt(setPttHeld)
+    ]
+    const loadVoices = () => setVoices(window.speechSynthesis.getVoices())
+    loadVoices()
+    window.speechSynthesis.addEventListener('voiceschanged', loadVoices)
+    void navigator.mediaDevices?.enumerateDevices?.().then((devices) => {
+      setSinks(devices.filter((device) => device.kind === 'audiooutput'))
+      setMicDevices(devices.filter((device) => device.kind === 'audioinput'))
+    })
+    void window.graves.scanSoundPack().then((result) => setSoundMatches(result.matches))
+    void window.graves.getEventLog().then(setEventLog)
+    void window.graves.getWhisperStatus().then(setWhisperStatus)
+    void window.graves.ensureWhisper().then(setWhisperStatus)
+    void window.graves.getWhisperListen().then((listening) => {
+      void syncWhisperMic(listening, whisperMic.current, () => window.graves.getConfig(), setMicLevel)
+    })
+    void window.graves.getSpeechStatus().then((status) => {
+      setSpeechStatus(status)
+      if (status.state === 'error') setVoicePhase('error')
+      if (status.state === 'listening') setVoicePhase('listening')
+    })
+    void window.graves.getNettyStatus().then(setNettyStatus)
+    void window.graves.getMarkState().then(setMark)
+    void window.graves.getUpdaterStatus().then(setUpdaterStatus)
+    return () => {
+      offs.forEach((off) => off())
+      window.speechSynthesis.removeEventListener('voiceschanged', loadVoices)
+    }
+  }, [])
+
+  const context: SeatContext = config?.autoSwitchMode
+    ? (state?.context ?? 'pilot')
+    : config?.pinLayout
+      ? config.pinnedContext
+      : (state?.context ?? 'pilot')
+  const layout = useMemo(() => (config ? layoutFor(config.layouts, context === 'menu' ? 'on-foot' : context) : []), [config, context])
+  const mode = config?.autoSwitchMode ? deriveMode(state) : (config?.manualMode ?? 'scm')
+  const spooling = state?.flight?.masterModeSpooled === false
+
+  useEffect(() => {
+    if (!mark.armed) return
+    const timer = window.setInterval(() => {
+      setMark((prev) => ({ ...prev, remainingMs: Math.max(0, prev.remainingMs - 250) }))
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [mark.armed])
+
+  useEffect(() => {
+    if (!config || !state) return
+    const arrived = arriveIfMatched(state, config.itinerary)
+    if (arrived.announcement && lastArrival.current !== arrived.announcement) {
+      lastArrival.current = arrived.announcement
+      void window.graves.updateConfig({ itinerary: arrived.itinerary }).then(setConfig)
+      void playEvent('itinerary_arrived', config, soundMatches).then(async (played) => {
+        if (!played.played && !played.dropped) await speakLine(arrived.announcement!, config)
+      })
+      setLog((prev) => [arrived.announcement!, ...prev].slice(0, 12))
+    }
+    if (courseMismatch(state, config.itinerary)) {
+      const key = `${state.quantum?.destination}|${config.itinerary.activeIndex}`
+      setLog((prev) => (prev[0]?.includes('Course mismatch') ? prev : [`Course mismatch: ${state.quantum?.destination}`, ...prev].slice(0, 12)))
+      if (lastMismatch.current !== key) {
+        lastMismatch.current = key
+        void playEvent('itinerary_mismatch', config, soundMatches).then(async (played) => {
+          if (!played.played && !played.dropped && config.ttsFallback) {
+            await speakLine(`Course mismatch. Quantum destination is ${state.quantum?.destination}.`, config)
+          }
+        })
+      }
+    }
+  }, [state?.vitals?.location, state?.quantum?.destination, config?.itinerary.activeIndex])
+
+  if (!config) return <div className="boot">Starting {APP_NAME}…</div>
+
+  const save = async (patch: Partial<AppConfig>) => {
+    const next = await window.graves.updateConfig(patch)
+    setConfig(next)
+    applyAppearance(next.theme, next.reducedMotion)
+  }
+
+  const onLayout = async (next: Layout[]) => {
+    const layouts = {
+      ...config.layouts,
+      layouts: {
+        ...config.layouts.layouts,
+        [context === 'menu' ? 'on-foot' : context]: next.map((item) => ({
+          i: item.i,
+          x: item.x,
+          y: item.y,
+          w: item.w,
+          h: item.h,
+          minW: item.minW,
+          minH: item.minH
+        }))
+      }
+    }
+    await save({ layouts })
+  }
+
+  return (
+    <div className={`app mode-${mode} ${hazardActive(state) ? 'hazard' : ''}`}>
+      {spooling && !reducedMotion && <i className="mode-sweep" />}
+      {(updaterStatus?.state === 'downloading' || updaterStatus?.state === 'downloaded' || updaterStatus?.state === 'available') && (
+        <div className="update-banner">
+          <span>
+            {updaterStatus.state === 'downloaded'
+              ? `Update ${updaterStatus.availableVersion ?? ''} is ready.`
+              : updaterStatus.state === 'downloading'
+                ? `Downloading update ${Math.round(updaterStatus.percent ?? 0)}%`
+                : updaterStatus.message}
+          </span>
+          {updaterStatus.state === 'downloaded' && (
+            <button onClick={() => void window.graves.installUpdate()}>Restart & Update</button>
+          )}
+        </div>
+      )}
+      <header className="topbar">
+        <div>
+          <p className="eyebrow" title={APP_EXPANSION}>{APP_ORG} · {APP_EXPANSION}</p>
+          <h1>{APP_NAME}</h1>
+        </div>
+        {(config.layoutMode ?? 'curated') !== 'curated' && (
+          <VoiceOrb phase={mark.armed ? 'armed' : voicePhase} compact keyphrase={config.keyphrase} markLabel={mark.label} markRemainingMs={mark.remainingMs} />
+        )}
+        <div className={`link ${status?.link ?? 'disconnected'}`}>
+          <i />
+          <div>
+            <b>{status?.message ?? 'Starting'}</b>
+            <span>
+              {' · '}
+              {status?.simulator ? 'Simulator' : `${status?.host}:${status?.port}`} · {status?.framesPerSecond ?? 0} fps · {state?.context ?? '—'}
+            </span>
+          </div>
+        </div>
+        <span className={`reflex-pill reflex-${config.reflex?.mode ?? 'off'}`}>{reflexModeLabel(config.reflex?.mode ?? 'off')}</span>
+        {status?.simulator && <span className="sim-pill" title={status.hint ?? 'Simulator Mode'}>SIM</span>}
+      </header>
+      <div className="mode-bar bridge-modes">
+          <span>Ship</span>
+          {BRIDGE_MODES.filter((entry) => entry.group === 'ship').map((entry) => (
+            <button
+              key={entry.id}
+              className={activeBridgeMode(config, state) === entry.id ? 'on' : ''}
+              onClick={() => void save({ bridgeMode: entry.id, autoSwitchMode: false, layoutMode: config.layoutMode ?? 'curated' })}
+            >
+              {entry.label}
+            </button>
+          ))}
+          <span>Ground</span>
+          {BRIDGE_MODES.filter((entry) => entry.group === 'ground').map((entry) => (
+            <button
+              key={entry.id}
+              className={activeBridgeMode(config, state) === entry.id ? 'on' : ''}
+              onClick={() => void save({ bridgeMode: entry.id, autoSwitchMode: false })}
+            >
+              {entry.label}
+            </button>
+          ))}
+          <button
+            className={(config.layoutMode ?? 'curated') === 'curated' ? 'on' : ''}
+            onClick={() => void save({ layoutMode: (config.layoutMode ?? 'curated') === 'curated' ? 'custom' : 'curated' })}
+          >
+            {(config.layoutMode ?? 'curated') === 'curated' ? 'Curated Bridge' : 'Custom Grid'}
+          </button>
+      </div>
+      <header className="topbar topbar-nav">
+        <nav>
+          <label className="theme-switch">
+            Theme
+            <select value={config.theme} onChange={(event) => void save({ theme: event.target.value as ThemeId })}>
+              {THEMES.map((theme) => (
+                <option key={theme.id} value={theme.id}>{theme.label}</option>
+              ))}
+            </select>
+          </label>
+          <button className={panel === 'cockpit' ? 'on' : ''} onClick={() => setPanel('cockpit')}>Cockpit</button>
+          <button className={panel === 'simulator' ? 'on' : ''} onClick={() => setPanel('simulator')}>Simulator</button>
+          <button className={panel === 'settings' ? 'on' : ''} onClick={() => setPanel('settings')}>Settings</button>
+          <button className={panel === 'commands' ? 'on' : ''} onClick={() => setPanel('commands')}>Commands</button>
+          <button className={panel === 'logs' ? 'on' : ''} onClick={() => setPanel('logs')}>Logs</button>
+          <button onClick={() => void window.graves.toggleOverlay()}>Overlay</button>
+        </nav>
+      </header>
+
+      {status?.hint && !status.simulator && <div className="hint">{status.hint}</div>}
+
+      {panel === 'cockpit' && (
+        <>
+          {(config.layoutMode ?? 'curated') === 'custom' && <div className="toolbar">
+            <span>
+              Layout: <b>{context}</b>
+              {config.autoSwitchMode ? ' (auto mode)' : config.pinLayout ? ' (pinned)' : ' (auto)'}
+            </span>
+            <label>
+              <input
+                type="checkbox"
+                checked={config.autoSwitchMode}
+                onChange={(event) => void save({ autoSwitchMode: event.target.checked })}
+              />{' '}
+              Auto-Switch Mode
+            </label>
+            <label>
+              <input type="checkbox" checked={editing} onChange={(event) => setEditing(event.target.checked)} /> Edit layout
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={config.pinLayout}
+                onChange={(event) => void save({ pinLayout: event.target.checked, pinnedContext: context === 'menu' ? 'pilot' : context })}
+              />{' '}
+              Pin layout
+            </label>
+            <select value={config.pinnedContext} onChange={(event) => void save({ pinnedContext: event.target.value as SeatContext, pinLayout: true })}>
+              <option value="pilot">Pilot</option>
+              <option value="turret">Turret</option>
+              <option value="on-foot">On-Foot</option>
+            </select>
+            <button
+              onClick={async () => {
+                const json = await window.graves.exportLayouts()
+                await navigator.clipboard.writeText(json)
+                setLog((prev) => ['Layout JSON copied. Share it with the crew.', ...prev])
+              }}
+            >
+              Export layout
+            </button>
+            <button
+              onClick={async () => {
+                const json = prompt('Paste O.R.B.I.T. layout JSON')
+                if (!json) return
+                setConfig(await window.graves.importLayouts(json))
+              }}
+            >
+              Import layout
+            </button>
+            {editing &&
+              MODULE_CATALOG.filter((mod) => !layout.some((item) => item.i === mod.id)).map((mod) => (
+                <button
+                  key={mod.id}
+                  onClick={() =>
+                    void onLayout([...layout, { i: mod.id, x: 0, y: 99, w: 4, h: 6, minW: 2, minH: 4 }])
+                  }
+                >
+                  Add {mod.title}
+                </button>
+              ))}
+          </div>}
+          {(config.layoutMode ?? 'curated') === 'curated' ? (
+            <div className="cockpit-stage">
+            {isGroundBridge(activeBridgeMode(config, state)) ? (
+              <HelmetVisor
+                mode={activeBridgeMode(config, state) as 'on-foot' | 'fps-combat'}
+                state={state}
+                voicePhase={mark.armed ? 'armed' : voicePhase}
+                keyphrase={config.keyphrase}
+                markArmed={mark.armed}
+                reflexMode={config.reflex?.mode ?? 'off'}
+                eventLog={eventLog}
+                onReflex={(mode) => void save({ reflex: { ...config.reflex, mode } })}
+                onTrigger={(action) => void window.graves.trigger(action)}
+                onCommand={(phrase) => void window.graves.command(phrase, 'typed')}
+              />
+            ) : (
+            <CuratedBridge
+              mode={activeBridgeMode(config, state)}
+              voicePhase={mark.armed ? 'armed' : voicePhase}
+              keyphrase={config.keyphrase}
+              markArmed={mark.armed}
+              markLabel={mark.label}
+              markRemainingMs={mark.remainingMs}
+              reflexMode={config.reflex?.mode ?? 'off'}
+              renderPanel={(panelId) => renderBridgePanel(panelId, state, actions, reducedMotion, config, save, eventLog, activeBridgeMode(config, state))}
+            />
+            )}
+            </div>
+          ) : (
+          <div className="cockpit-stage">
+          <Grid
+            key={`${context}-${mode}`}
+            className={`canvas swap ${reducedMotion ? 'reduced' : ''}`}
+            cols={12}
+            rowHeight={28}
+            layout={layout}
+            isDraggable={editing}
+            isResizable={editing}
+            resizeHandles={['s', 'e', 'se', 'sw', 'w']}
+            onDragStop={(next) => void onLayout(next)}
+            onResizeStop={(next) => void onLayout(next)}
+            draggableHandle=".module-title"
+          >
+            {layout.map((item) => (
+              <div key={item.i} className={`module ${item.i === 'netty-orb' ? 'netty-bay' : ''} ${editing ? 'editing' : ''}`}>
+                <div className="module-title">
+                  <span><i className="led" />{MODULE_CATALOG.find((mod) => mod.id === item.i)?.title ?? item.i}</span>
+                  {editing && item.i !== 'netty-orb' && (
+                    <button onClick={() => void onLayout(layout.filter((entry) => entry.i !== item.i))}>Remove</button>
+                  )}
+                </div>
+                <div className="module-body">
+                  {item.i === 'netty-orb' ? (
+                    <VoiceOrb
+                      phase={mark.armed ? 'armed' : voicePhase}
+                      keyphrase={config.keyphrase}
+                      forefront={mark.armed || voicePhase === 'speaking' || voicePhase === 'summoned' || voicePhase === 'triggered'}
+                      markLabel={mark.label}
+                      markRemainingMs={mark.remainingMs}
+                    />
+                  ) : (
+                    renderModule(item.i, state, actions, reducedMotion, config, save)
+                  )}
+                </div>
+              </div>
+            ))}
+          </Grid>
+          </div>
+          )}
+        </>
+      )}
+
+      {panel === 'simulator' && sim && (
+        <section className="panel sim-panel">
+          <h2>Simulator / Mock Mode</h2>
+          <p>Drive the same normalized state the live gRPC stream uses. No Star Citizen required.</p>
+          <label className="switch">
+            <input type="checkbox" checked={config.simulator} onChange={(event) => void save({ simulator: event.target.checked })} />
+            Simulator Mode
+          </label>
+          <div className="sim-grid">
+            <label>
+              Context
+              <select
+                value={sim.context}
+                onChange={(event) => void window.graves.setSimulator({ context: event.target.value as SimulatorControls['context'] }).then(setSim)}
+              >
+                <option value="pilot">Pilot</option>
+                <option value="turret">Turret</option>
+                <option value="on-foot">On-Foot</option>
+              </select>
+            </label>
+            <label>
+              Shield hit
+              <select
+                value={sim.shieldHit ?? ''}
+                onChange={(event) =>
+                  void window.graves
+                    .setSimulator({ shieldHit: (event.target.value || null) as SimulatorControls['shieldHit'] })
+                    .then(setSim)
+                }
+              >
+                <option value="">None</option>
+                <option value="front">Front</option>
+                <option value="back">Back</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+            <Toggle label="Hull damage" value={sim.hullDamage} onChange={(hullDamage) => void window.graves.setSimulator({ hullDamage }).then(setSim)} />
+            <Toggle label="Fuel drain" value={sim.drainFuel} onChange={(drainFuel) => void window.graves.setSimulator({ drainFuel }).then(setSim)} />
+            <Toggle label="Quantum jump" value={sim.quantumJump} onChange={(quantumJump) => void window.graves.setSimulator({ quantumJump }).then(setSim)} />
+            <label>
+              Quantum ETA {Math.round(sim.quantumEtaSeconds)}s
+              <input
+                type="range"
+                min={12}
+                max={420}
+                value={sim.quantumEtaSeconds}
+                onChange={(event) => void window.graves.setSimulator({ quantumEtaSeconds: Number(event.target.value) }).then(setSim)}
+              />
+            </label>
+            <button onClick={() => void window.graves.setSimulator({ quantumInterdict: true }).then(setSim)}>Simulate interdiction</button>
+            <button onClick={() => void window.graves.setSimulator({ quantumJump: true, quantumEtaSeconds: 40 }).then(() => window.graves.setSimulator({ quantumInterdict: true })).then(setSim)}>Test Quantum Interdiction</button>
+            <Toggle label="Missile lock" value={sim.missileLock} onChange={(missileLock) => void window.graves.setSimulator({ missileLock }).then(setSim)} />
+            <button onClick={() => void window.graves.setSimulator({ missileLock: true }).then(setSim)}>Test Missile Lock</button>
+            <button onClick={() => void window.graves.setSimulator({ lowShields: true }).then(setSim)}>Test Low Shields</button>
+            <Toggle label="Gear down" value={sim.gearDown} onChange={(gearDown) => void window.graves.setSimulator({ gearDown }).then(setSim)} />
+            <Toggle label="Lights" value={sim.lights} onChange={(lights) => void window.graves.setSimulator({ lights }).then(setSim)} />
+            <Toggle label="Doors open" value={sim.doorsOpen} onChange={(doorsOpen) => void window.graves.setSimulator({ doorsOpen }).then(setSim)} />
+            <Toggle label="Low oxygen" value={sim.lowOxygen} onChange={(lowOxygen) => void window.graves.setSimulator({ lowOxygen }).then(setSim)} />
+            <Toggle label="Radiation" value={sim.radiation} onChange={(radiation) => void window.graves.setSimulator({ radiation }).then(setSim)} />
+            <Toggle label="High G" value={sim.highG} onChange={(highG) => void window.graves.setSimulator({ highG }).then(setSim)} />
+            <label>
+              Master mode
+              <select
+                value={sim.masterMode}
+                onChange={(event) =>
+                  void window.graves.setSimulator({ masterMode: event.target.value as SimulatorControls['masterMode'] }).then(setSim)
+                }
+              >
+                <option value="SCM">SCM</option>
+                <option value="NAVIGATION">NAV</option>
+                <option value="STEALTH">Stealth</option>
+              </select>
+            </label>
+            <Toggle
+              label="Master mode spooling"
+              value={sim.masterModeSpooling}
+              onChange={(masterModeSpooling) => void window.graves.setSimulator({ masterModeSpooling }).then(setSim)}
+            />
+            <label>
+              Operator mode
+              <select
+                value={sim.operatorMode}
+                onChange={(event) =>
+                  void window.graves.setSimulator({ operatorMode: event.target.value as SimulatorControls['operatorMode'] }).then(setSim)
+                }
+              >
+                {['FLIGHT', 'COMBAT', 'TURRET', 'MISSILE', 'SCANNING', 'MINING', 'QUANTUM_NAVIGATION', 'REFUEL', 'SALVAGE'].map((entry) => (
+                  <option key={entry} value={entry}>{entry}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Locomotion
+              <select
+                value={sim.locomotion}
+                onChange={(event) =>
+                  void window.graves.setSimulator({ locomotion: event.target.value as SimulatorControls['locomotion'] }).then(setSim)
+                }
+              >
+                <option value="SEATED">Seated</option>
+                <option value="ON_FOOT">On Foot</option>
+                <option value="EVA">EVA</option>
+              </select>
+            </label>
+            <label>
+              Location
+              <input
+                value={sim.locationName}
+                onChange={(event) => void window.graves.setSimulator({ locationName: event.target.value }).then(setSim)}
+              />
+            </label>
+            <label>
+              Quantum destination
+              <input
+                value={sim.quantumDestination}
+                onChange={(event) => void window.graves.setSimulator({ quantumDestination: event.target.value }).then(setSim)}
+              />
+            </label>
+            <button onClick={() => void save({ itinerary: sampleItinerary() })}>Load sample itinerary</button>
+            <button
+              onClick={() => {
+                const next = config.itinerary.stops[config.itinerary.activeIndex]
+                if (!next) return
+                void window.graves.setSimulator({ locationName: next.name, quantumJump: false }).then(setSim)
+              }}
+            >
+              Arrive at active leg
+            </button>
+            <button
+              onClick={() =>
+                void window.graves
+                  .setSimulator({ quantumJump: true, quantumDestination: 'Port Tressler' })
+                  .then(setSim)
+              }
+            >
+              Test course mismatch
+            </button>
+            <label>
+              CrimeStat
+              <input
+                type="range"
+                min={0}
+                max={5}
+                value={sim.crimeStat}
+                onChange={(event) => void window.graves.setSimulator({ crimeStat: Number(event.target.value) }).then(setSim)}
+              />
+              <span className="cs-buttons">
+                {[0, 1, 2, 3, 4, 5].map((level) => (
+                  <button
+                    key={level}
+                    className={sim.crimeStat === level ? 'on' : ''}
+                    onClick={() => void window.graves.setSimulator({ crimeStat: level }).then(setSim)}
+                  >
+                    CS {level}
+                  </button>
+                ))}
+              </span>
+            </label>
+            <Toggle
+              label="Sample contract"
+              value={sim.sampleContract}
+              onChange={(sampleContract) => void window.graves.setSimulator({ sampleContract }).then(setSim)}
+            />
+          </div>
+        </section>
+      )}
+
+      {panel === 'logs' && (
+        <div className="panel logs-page">
+          <EventLogPanel
+            entries={eventLog}
+            learnedPhrases={config.learnedPhrases ?? []}
+            onClear={() => void window.graves.clearEventLog().then(setEventLog)}
+            onTeach={(heard, mapped) => {
+              const next: LearnedPhrase[] = [
+                { id: `${Date.now()}`, heard: heard.toLowerCase(), command: mapped },
+                ...(config.learnedPhrases ?? []).filter((entry) => entry.heard !== heard.toLowerCase())
+              ]
+              void save({ learnedPhrases: next })
+            }}
+          />
+        </div>
+      )}
+
+      {panel === 'commands' && (
+        <CommandReference
+          onTest={(phrase) => {
+            setVoicePhase('triggered')
+            void window.graves.command(phrase, 'typed').then((result) => {
+              setLog((prev) => [result.message, ...prev].slice(0, 12))
+            })
+          }}
+        />
+      )}
+
+      {panel === 'settings' && (
+        <section className="panel settings">
+          <h2>Updates</h2>
+          <p className="help">Current version {updaterStatus?.version ?? '—'}. {updaterStatus?.message ?? 'Update status unavailable.'}</p>
+          <button onClick={() => void window.graves.checkForUpdates().then(setUpdaterStatus)}>Check for Updates</button>
+          {updaterStatus?.state === 'downloaded' && (
+            <button onClick={() => void window.graves.installUpdate()}>Restart & Update</button>
+          )}
+
+          <h2>Bridge Layout</h2>
+          <label>
+            Layout mode
+            <select value={config.layoutMode ?? 'curated'} onChange={(event) => void save({ layoutMode: event.target.value as LayoutMode })}>
+              <option value="curated">Curated Bridge</option>
+              <option value="custom">Custom Grid</option>
+            </select>
+          </label>
+
+          <h2>Appearance</h2>
+          <label>
+            Theme
+            <select value={config.theme} onChange={(event) => void save({ theme: event.target.value as ThemeId })}>
+              {THEMES.map((theme) => (
+                <option key={theme.id} value={theme.id}>{theme.label} — {theme.hint}</option>
+              ))}
+            </select>
+          </label>
+          <label className="switch">
+            <input type="checkbox" checked={config.reducedMotion} onChange={(event) => void save({ reducedMotion: event.target.checked })} />
+            Reduced Motion
+          </label>
+          <p className="help">Themes apply to the cockpit and the compact overlay. Reduced Motion keeps the same readouts without animated gauges, pulses, or sweeps.</p>
+
+          <h2>Connection</h2>
+          <label>
+            Host
+            <input value={config.host} onChange={(event) => void save({ host: event.target.value })} />
+          </label>
+          <label>
+            Port
+            <input type="number" value={config.port} onChange={(event) => void save({ port: Number(event.target.value) })} />
+          </label>
+          <label>
+            Passphrase
+            <input type="password" value={config.passphrase} onChange={(event) => void save({ passphrase: event.target.value })} />
+          </label>
+          <p className="help">
+            In Star Citizen: Options → Comms, FOIP, VR & Head Tracking → Game Telemetry = Yes. Copy Game Telemetry
+            Passphrase. Turn on Game Telemetry Actions to let the co-pilot press ship controls. If the port is closed,
+            the game is not running or telemetry is off.
+          </p>
+          <button onClick={() => void window.graves.reconnect()}>Reconnect</button>
+
+          <h2>Speech Engine</h2>
+          <label>
+            Listening Mode
+            <select value={config.listenMode ?? 'vad'} onChange={(event) => void save({ listenMode: event.target.value as ListenMode })}>
+              <option value="vad">Open Mic (VAD)</option>
+              <option value="ptt">Push-to-Talk</option>
+            </select>
+          </label>
+          <label>
+            Push-to-talk key
+            <input value={config.pttHotkey} onChange={(event) => void save({ pttHotkey: event.target.value })} />
+          </label>
+          <p className="help">Hold the PTT key to talk. Supports F13–F24, ScrollLock, Pause, and Right Alt. {pttHeld ? 'PTT is down.' : 'PTT is up.'}</p>
+          <label>
+            Local Whisper CPU Threads
+            <select value={config.whisperThreads ?? 2} onChange={(event) => void save({ whisperThreads: Number(event.target.value) as WhisperThreadPreset })}>
+              <option value={1}>Eco (1 thread)</option>
+              <option value={2}>Balanced (2 threads)</option>
+              <option value={4}>Fast (4 threads)</option>
+            </select>
+          </label>
+          <label>
+            Speech Engine
+            <select value={config.speechEngine ?? 'whisper'} onChange={(event) => void save({ speechEngine: event.target.value as SpeechEngineId })}>
+              <option value="whisper">Local Whisper (Recommended)</option>
+              <option value="windows">Windows Speech (System.Speech)</option>
+            </select>
+          </label>
+          <p className="help">
+            {whisperStatus?.message ?? 'Checking Whisper model…'}
+            {config.speechEngine === 'whisper' && !whisperStatus?.ready ? ' Windows Speech is used until the local model is ready.' : ''}
+          </p>
+          {(whisperStatus?.downloading || (config.speechEngine === 'whisper' && !whisperStatus?.ready)) && (
+            <div className="whisper-progress" aria-label="Whisper download progress">
+              <i style={{ width: `${whisperStatus?.progress ?? 0}%` }} />
+            </div>
+          )}
+          <button onClick={() => void window.graves.ensureWhisper().then(setWhisperStatus)}>Download / refresh Whisper model</button>
+          <label>
+            Microphone Input
+            <select value={config.micDeviceId ?? ''} onChange={(event) => void save({ micDeviceId: event.target.value })}>
+              <option value="">System Default</option>
+              {micDevices.map((device) => (
+                <option key={device.deviceId} value={device.deviceId}>{device.label || device.deviceId}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Mic Sensitivity / VAD Threshold {(config.vadThreshold ?? 0.006).toFixed(3)}
+            <input
+              type="range"
+              min={0.002}
+              max={0.04}
+              step={0.001}
+              value={config.vadThreshold ?? 0.006}
+              onChange={(event) => void save({ vadThreshold: Number(event.target.value) })}
+            />
+          </label>
+          <div className="mic-meter" aria-label="Live mic level">
+            <i style={{ width: `${Math.min(100, micLevel * 400)}%` }} />
+            <b style={{ left: `${Math.min(100, (config.vadThreshold ?? 0.006) * 400)}%` }} />
+          </div>
+          <button
+            onClick={() => {
+              setWhisperTest('Listening for 3 seconds…')
+              void whisperMic.current.captureSeconds(3).then(async (clip) => {
+                const text = await window.graves.transcribeWhisper(clip.samples, clip.sampleRate, clip.peak)
+                setWhisperTest(text ? `Heard: ${text}` : 'Whisper returned no transcript.')
+              }).catch((error: unknown) => {
+                const message = error instanceof Error ? error.message : 'Whisper test failed'
+                setWhisperTest(message)
+                void window.graves.addEventLog('mic', `whisper error: ${message}`)
+              })
+            }}
+          >
+            Test Whisper (3s)
+          </button>
+          {whisperTest && <p className="help">{whisperTest}</p>}
+
+          <h2>Co-Pilot Reflex</h2>
+          <label>
+            Reflex mode
+            <select
+              value={config.reflex?.mode ?? 'off'}
+              onChange={(event) => void save({ reflex: { ...config.reflex, mode: event.target.value as ReflexSettings['mode'] } })}
+            >
+              <option value="off">Off</option>
+              <option value="confirm">Confirm-to-Fire</option>
+              <option value="auto">Full Auto</option>
+            </select>
+          </label>
+          <p className="help">
+            Confirm-to-Fire calls the threat and opens a 5-second window: say Go, Mark, or Do it with no wake word.
+            Full Auto fires the ship action immediately. Enable Full Auto only if you want Netty to press controls without confirmation.
+          </p>
+          {([
+            ['missileLock', 'Missile Lock → Deploy Countermeasures'],
+            ['shieldsLow', 'Shields Below Threshold → Max Power to Shields'],
+            ['quantumInterdict', 'Quantum Interdiction → Combat Mode (SCM)'],
+            ['hullCritical', 'Hull Critical → Max Power to Shields + Alert'],
+            ['healthCritical', 'On-Foot Health Critical → Use Medpen']
+          ] as const).map(([key, label]) => (
+            <div key={key} className="reflex-rule">
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={config.reflex[key].enabled}
+                  onChange={(event) => void save({ reflex: { ...config.reflex, [key]: { ...config.reflex[key], enabled: event.target.checked } } })}
+                />
+                {label}
+              </label>
+              {typeof config.reflex[key].threshold === 'number' && (
+                <label>
+                  Threshold {Math.round((config.reflex[key].threshold ?? 0) * 100)}%
+                  <input
+                    type="range"
+                    min={10}
+                    max={80}
+                    value={Math.round((config.reflex[key].threshold ?? 0.3) * 100)}
+                    onChange={(event) => void save({ reflex: { ...config.reflex, [key]: { ...config.reflex[key], threshold: Number(event.target.value) / 100 } } })}
+                  />
+                </label>
+              )}
+              <label>
+                Cooldown {config.reflex[key].cooldownSec}s
+                <input
+                  type="number"
+                  min={3}
+                  max={60}
+                  value={config.reflex[key].cooldownSec}
+                  onChange={(event) => void save({ reflex: { ...config.reflex, [key]: { ...config.reflex[key], cooldownSec: Number(event.target.value) } } })}
+                />
+              </label>
+            </div>
+          ))}
+
+          <h2>Learned Phrases</h2>
+          <p className="help">Taught phrases are checked before the normal command parser.</p>
+          {(config.learnedPhrases ?? []).map((entry) => (
+            <div key={entry.id} className="learned-row">
+              <span>“{entry.heard}” → {entry.command}</span>
+              <button onClick={() => void save({ learnedPhrases: config.learnedPhrases.filter((item) => item.id !== entry.id) })}>Delete</button>
+            </div>
+          ))}
+          <LearnedPhraseAdder
+            onAdd={(heard, mapped) => void save({ learnedPhrases: [{ id: `${Date.now()}`, heard: heard.toLowerCase(), command: mapped }, ...(config.learnedPhrases ?? [])] })}
+          />
+
+          <h2>Voice / Co-Pilot Audio</h2>
+          <label className="switch">
+            <input type="checkbox" checked={config.autoSwitchMode} onChange={(event) => void save({ autoSwitchMode: event.target.checked })} />
+            Auto-Switch Mode
+          </label>
+          <label>
+            Wake keyphrase
+            <input value={config.keyphrase} onChange={(event) => void save({ keyphrase: event.target.value })} />
+          </label>
+          <p className="help">Say “{config.keyphrase}, landing gear up” or “{config.keyphrase}, fuel check”. Default wake phrase is Netty.</p>
+          <label>
+            Netty Chatter
+            <select value={config.chatter} onChange={(event) => void save({ chatter: event.target.value as AppConfig['chatter'] })}>
+              <option value="off">Off</option>
+              <option value="rare">Rare</option>
+              <option value="normal">Normal</option>
+              <option value="chatty">Chatty</option>
+            </select>
+          </label>
+          <label>
+            On My Mark timeout {config.markTimeoutSec}s
+            <input type="range" min={10} max={120} value={config.markTimeoutSec} onChange={(event) => void save({ markTimeoutSec: Number(event.target.value) })} />
+          </label>
+          <p className="help">
+            Built-in Netty pack: {nettyStatus?.name ?? 'Netty (Built-in Default AI)'} · {nettyStatus?.clipCount ?? 0} clips in {nettyStatus?.filledSlots ?? 0} slots.
+            Missing slots fall back to Windows TTS. Custom local / HCS packs stay optional below.
+          </p>
+          <label>
+            Trigger mode
+            <select value={config.triggerMode} onChange={(event) => void save({ triggerMode: event.target.value as AppConfig['triggerMode'] })}>
+              <option value="keyphrase">Keyphrase</option>
+              <option value="ptt">Push-to-Talk</option>
+              <option value="both">Both</option>
+            </select>
+          </label>
+          <label>
+            Push-to-talk hotkey
+            <input value={config.pttHotkey} onChange={(event) => void save({ pttHotkey: event.target.value })} />
+          </label>
+          <label>
+            Overlay hotkey
+            <input value={config.overlayHotkey} onChange={(event) => void save({ overlayHotkey: event.target.value })} />
+          </label>
+          <label>
+            Verbosity
+            <select value={config.verbosity} onChange={(event) => void save({ verbosity: event.target.value as AppConfig['verbosity'] })}>
+              <option value="full">Full Co-Pilot</option>
+              <option value="critical">Critical Only</option>
+              <option value="muted">Muted</option>
+            </select>
+          </label>
+          <label>
+            Voice Picker
+            <select value={config.ttsVoice} onChange={(event) => void save({ ttsVoice: event.target.value })}>
+              <option value="">System default</option>
+              {voices.map((voice) => (
+                <option key={voice.name} value={voice.name}>
+                  {voice.name} ({voice.lang})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Rate {config.ttsRate.toFixed(2)}
+            <input type="range" min={0.5} max={2} step={0.05} value={config.ttsRate} onChange={(event) => void save({ ttsRate: Number(event.target.value) })} />
+          </label>
+          <label>
+            Pitch {config.ttsPitch.toFixed(2)}
+            <input type="range" min={0} max={2} step={0.05} value={config.ttsPitch} onChange={(event) => void save({ ttsPitch: Number(event.target.value) })} />
+          </label>
+          <label>
+            Volume {Math.round(config.ttsVolume * 100)}%
+            <input type="range" min={0} max={1} step={0.05} value={config.ttsVolume} onChange={(event) => void save({ ttsVolume: Number(event.target.value) })} />
+          </label>
+          <button onClick={() => void speakLine('O.R.B.I.T. CoPilot online. Systems nominal.', config)}>Test Voice</button>
+          <p className="help">Mic listener: {speechStatus?.state ?? 'unknown'} — {speechStatus?.message ?? 'No status yet.'}</p>
+          <button onClick={() => void window.graves.restartSpeech().then(setSpeechStatus)}>Restart Mic Listener</button>
+          <label className="switch">
+            <input type="checkbox" checked={config.commsFilter} onChange={(event) => void save({ commsFilter: event.target.checked })} />
+            Cockpit Comms Filter
+          </label>
+          <label>
+            Audio output
+            <select value={config.audioSinkId} onChange={(event) => void save({ audioSinkId: event.target.value })}>
+              <option value="">Default device</option>
+              {sinks.map((sink) => (
+                <option key={sink.deviceId} value={sink.deviceId}>
+                  {sink.label || sink.deviceId}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="help">Callouts use the Web Speech API. On Windows, SAPI voices appear in the list. Route them with the output picker when the browser engine supports setSinkId.</p>
+
+          <SoundPackPanel config={config} save={save} />
+          <EventLogPanel
+            entries={eventLog}
+            learnedPhrases={config.learnedPhrases ?? []}
+            onClear={() => void window.graves.clearEventLog().then(setEventLog)}
+            onTeach={(heard, mapped) => {
+              const next: LearnedPhrase[] = [
+                { id: `${Date.now()}`, heard: heard.toLowerCase(), command: mapped },
+                ...(config.learnedPhrases ?? []).filter((entry) => entry.heard !== heard.toLowerCase())
+              ]
+              void save({ learnedPhrases: next })
+            }}
+          />
+
+          <h2>Thresholds</h2>
+          <div className="sim-grid">
+            {(
+              [
+                ['shieldWarn', 'Shield warn'],
+                ['shieldCritical', 'Shield critical'],
+                ['hydrogenWarn', 'Hydrogen warn'],
+                ['quantumWarn', 'Quantum warn'],
+                ['oxygenWarn', 'Oxygen warn'],
+                ['gWarn', 'G-load warn']
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key}>
+                {label}
+                <input
+                  type="number"
+                  step="0.05"
+                  value={config.thresholds[key]}
+                  onChange={(event) => void save({ thresholds: { ...config.thresholds, [key]: Number(event.target.value) } })}
+                />
+              </label>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <footer className="command-bar">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!command.trim()) return
+            setVoicePhase('triggered')
+            void window.graves.command(command, 'typed').then((result) => {
+              setLog((prev) => [result.message, ...prev].slice(0, 12))
+              setCommand('')
+            })
+          }}
+        >
+          <input
+            value={command}
+            onChange={(event) => setCommand(event.target.value)}
+            placeholder={`Command Test Bar — try “${config.keyphrase}, shield status” or “${config.keyphrase}, jump on my mark”`}
+          />
+          <button type="submit">Send</button>
+        </form>
+        <div className="log">
+          {(log.length ? log.slice(0, 4) : ['Co-pilot standing by.']).map((line, index) => (
+            <div key={`${index}-${line}`}>{line}</div>
+          ))}
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+function LearnedPhraseAdder({ onAdd }: { onAdd: (heard: string, command: string) => void }) {
+  const [heard, setHeard] = useState('')
+  const [mapped, setMapped] = useState(COMMAND_CATALOG[0]?.phrases[0] ?? 'shield status')
+  return (
+    <div className="learned-row">
+      <input value={heard} onChange={(event) => setHeard(event.target.value)} placeholder="Heard phrase" />
+      <select value={mapped} onChange={(event) => setMapped(event.target.value)}>
+        {[...new Set(COMMAND_CATALOG.map((entry) => entry.phrases[0]))].map((phrase) => (
+          <option key={phrase} value={phrase}>{phrase}</option>
+        ))}
+      </select>
+      <button
+        onClick={() => {
+          if (!heard.trim()) return
+          onAdd(heard.trim(), mapped)
+          setHeard('')
+        }}
+      >
+        Add
+      </button>
+    </div>
+  )
+}
+
+function activeBridgeMode(config: AppConfig, state: CopilotState | null): BridgeModeId {
+  if (config.autoSwitchMode) return deriveBridgeMode(state)
+  return config.bridgeMode ?? 'scm-flight'
+}
+
+function renderBridgePanel(
+  id: string,
+  state: CopilotState | null,
+  actions: TriggerableAction[],
+  reducedMotion: boolean,
+  config: AppConfig,
+  save: (patch: Partial<AppConfig>) => Promise<void>,
+  eventLog: EventLogEntry[],
+  mode: BridgeModeId
+) {
+  if (id === 'voice-feed') {
+    return <div className="bridge-feed">{(eventLog.slice(0, 6).length ? eventLog.slice(0, 6) : [{ at: Date.now(), kind: 'mic' as const, message: 'No voice events yet.' }]).map((entry, index) => <div key={`${entry.at}-${index}`}>{entry.message}</div>)}</div>
+  }
+  if (id === 'fuel') return <FuelVitalsPanel state={state} />
+  if (id === 'quantum') return <QuantumPanel state={state} />
+  if (id === 'location') return <LocationPanel state={state} />
+  if (id === 'command-deck') {
+    return (
+      <div className="command-deck">
+        {QUICK_COMMANDS.map((phrase) => (
+          <button key={phrase} onClick={() => void window.graves.command(phrase, 'typed')}>{phrase}</button>
+        ))}
+      </div>
+    )
+  }
+  if (id === 'run-mining') return <RunTracker kind="mining" />
+  if (id === 'run-salvage') return <RunTracker kind="salvage" />
+  if (id === 'run-cargo') return <RunTracker kind="cargo" />
+  if (id === 'actions') {
+    return (
+      <div className="switchboard compact-board">
+        {switchboardFor(mode).map((entry) => (
+          <button
+            key={entry.label}
+            onClick={() => {
+              if (entry.command) void window.graves.command(entry.command, 'typed')
+              else if (entry.action) void window.graves.trigger(entry.action)
+            }}
+          >
+            {entry.label}
+          </button>
+        ))}
+      </div>
+    )
+  }
+  if (id === 'comms') return <p className="help">ATC and helmet comms are not published on the telemetry stream. Use the ship radio in-game.</p>
+  if (id === 'docking') return <DockingPanel state={state} />
+  if (id === 'mining') return <div className="bridge-tiles"><Tile label="Laser charge" value="unread" tone="off" /><Tile label="Fracture" value="unread" tone="off" /><Tile label="Operator" value={state?.operatorMode ?? 'unread'} /><p className="help">Mining laser charge and fracture are not in the Alpha 5 telemetry stream.</p></div>
+  if (id === 'salvage') return <div className="bridge-tiles"><Tile label="Scraper" value="unread" tone="off" /><Tile label="Operator" value={state?.operatorMode ?? 'unread'} /><p className="help">Salvage scraper telemetry is not in the Alpha 5 stream.</p></div>
+  if (id === 'cargo') return <div className="bridge-tiles"><Tile label="Cargo SCU" value="unread" tone="off" /><Tile label="Contract" value={state?.contract?.title ?? 'None tracked'} /><p className="help">Cargo SCU is not published by Game Telemetry.</p></div>
+  if (id === 'scanner') return <div className="bridge-tiles"><Tile label="Composition" value="unread" tone="off" /><Tile label="Scan mode" value={state?.operatorMode ?? 'unread'} /><p className="help">Scanner composition is not in the telemetry stream.</p></div>
+  if (id === 'threat') return <div className="bridge-tiles"><Tile label="Missile lock" value={state?.annunciators.some((light) => light.id === 'misl' && light.severity === 'warning') ? 'WARNING' : 'Clear'} /><Tile label="Countermeasures" value={state?.weapons ? String(state.weapons.countermeasures.reduce((sum, item) => sum + item.amount, 0)) : 'unread'} /></div>
+  if (id === 'reflex') return <div className="bridge-tiles"><Tile label="Reflex" value={reflexModeLabel(config.reflex?.mode ?? 'off')} /><Tile label="Medpen rule" value={config.reflex?.healthCritical.enabled ? 'Armed' : 'Off'} /></div>
+  if (id === 'oxygen') return <div className="bridge-tiles"><Tile label="Oxygen" value={state?.vitals?.oxygen.ratio !== null && state?.vitals?.oxygen.ratio !== undefined ? `${Math.round(state.vitals.oxygen.ratio * 100)}%` : 'unread'} /><Tile label="Health" value={state?.vitals?.health.ratio !== null && state?.vitals?.health.ratio !== undefined ? `${Math.round(state.vitals.health.ratio * 100)}%` : 'unread'} /></div>
+  if (id === 'loadout') return <p className="help">Inventory is not published by Game Telemetry.</p>
+  return renderModule(id, state, actions, reducedMotion, config, save)
+}
+
+function renderModule(
+  id: string,
+  state: CopilotState | null,
+  actions: TriggerableAction[],
+  reducedMotion: boolean,
+  config: AppConfig,
+  save: (patch: Partial<AppConfig>) => Promise<void>
+) {
+  if (!state) return <p className="empty">Waiting for telemetry…</p>
+  switch (id) {
+    case 'shields':
+      return <ShieldsModule state={state} reducedMotion={reducedMotion} />
+    case 'hull':
+      return <HullModule state={state} />
+    case 'fuel':
+      return <FuelModule state={state} />
+    case 'flight':
+      return <FlightModule state={state} reducedMotion={reducedMotion} />
+    case 'quantum':
+      return <QuantumModule state={state} reducedMotion={reducedMotion} />
+    case 'weapons':
+      return <WeaponsModule state={state} />
+    case 'vitals':
+      return <VitalsModule state={state} />
+    case 'power':
+      return <PowerModule state={state} />
+    case 'actions':
+      return <ActionsModule actions={actions} state={state} onTrigger={(name) => void window.graves.trigger(name)} />
+    case 'debug':
+      return <DebugModule state={state} />
+    case 'crimestat':
+      return <CrimeStatModule state={state} />
+    case 'contract':
+      return <ContractModule state={state} />
+    case 'itinerary':
+      return <ItineraryModule state={state} itinerary={config.itinerary} onChange={(itinerary) => void save({ itinerary })} />
+    default:
+      return null
+  }
+}
+
+function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="switch">
+      <input type="checkbox" checked={value} onChange={(event) => onChange(event.target.checked)} />
+      {label}
+    </label>
+  )
+}
+
+let lastMicLevelAt = 0
+
+async function syncWhisperMic(
+  listening: boolean,
+  mic: WhisperMic,
+  readConfig: () => Promise<AppConfig>,
+  onLevel: (rms: number) => void
+): Promise<void> {
+  if (!listening) {
+    mic.stop()
+    onLevel(0)
+    return
+  }
+  const latest = await readConfig()
+  try {
+    await mic.start(
+      (samples, sampleRate, peak) => {
+        void window.graves.transcribeWhisper(samples, sampleRate, peak).catch((error: unknown) => {
+          void window.graves.addEventLog('mic', `whisper error: ${error instanceof Error ? error.message : 'transcription failed'}`)
+        })
+      },
+      {
+        deviceId: latest.micDeviceId || undefined,
+        threshold: latest.vadThreshold,
+        onLevel: (rms) => {
+          const now = Date.now()
+          if (now - lastMicLevelAt < 80) return
+          lastMicLevelAt = now
+          onLevel(rms)
+        }
+      }
+    )
+    void window.graves.addEventLog('mic', 'whisper mic open')
+  } catch (error) {
+    void window.graves.addEventLog('mic', `whisper error: ${error instanceof Error ? error.message : 'microphone unavailable'}`)
+  }
+}
+
+async function idlePhase(triggerMode: AppConfig['triggerMode']): Promise<VoicePhase> {
+  const status = await window.graves.getSpeechStatus()
+  if (status.state === 'error') return 'error'
+  if (status.state === 'starting') return 'starting'
+  if (status.state === 'stopped') return 'idle'
+  return triggerMode === 'ptt' ? 'idle' : 'listening'
+}
+
