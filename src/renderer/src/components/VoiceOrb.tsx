@@ -26,6 +26,8 @@ export function VoiceOrb({
 function labelFor(phase: VoicePhase, keyphrase?: string): string {
   if (phase === 'speaking') return 'Speaking'
   if (phase === 'triggered') return 'Command'
+  if (phase === 'starting') return 'Starting mic'
+  if (phase === 'error') return 'Mic error'
   if (phase === 'listening') return keyphrase ? `Listening · ${keyphrase}` : 'Listening'
   return 'Standby'
 }

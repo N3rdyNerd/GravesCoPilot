@@ -19,6 +19,9 @@ export const SOUND_EVENTS = [
   'itinerary_mismatch',
   'command_ack',
   'master_caution',
+  'oxygen_low',
+  'radiation_high',
+  'high_g',
   'power_shields_max',
   'power_engines_max',
   'power_weapons_max',
@@ -85,7 +88,22 @@ const RULES: Record<SoundEvent, MatchRule> = {
     groups: [['affirmative'], ['acknowledged'], ['by your command'], ['confirmed'], ['engaging'], ['roger'], ['copy that']],
     folders: ['acknowledgements', 'acknowledgments']
   },
-  master_caution: { groups: [['master caution'], ['caution'], ['warning']], exclude: ['opening doors', 'closing doors', 'yellow alert'] },
+  master_caution: {
+    groups: [['master caution'], ['caution']],
+    exclude: ['opening doors', 'closing doors', 'yellow alert', 'heat', 'overheat', 'thermal', 'fuel', 'shield', 'stand down', 'cancel', 'self destruct', 'cargo', 'door']
+  },
+  oxygen_low: {
+    groups: [['oxygen'], ['life support'], ['cabin pressure'], ['depressuriz'], ['atmospheric failure'], ['remlock']],
+    exclude: ['heat', 'overheat', 'thermal', 'stand down', 'cancel']
+  },
+  radiation_high: {
+    groups: [['radiation'], ['biohazard'], ['contamina'], ['hazard']],
+    exclude: ['heat', 'overheat', 'thermal']
+  },
+  high_g: {
+    groups: [['g force'], ['g-force'], ['high g'], ['blackout'], ['gravity']],
+    exclude: ['heat', 'overheat', 'thermal']
+  },
   power_shields_max: { groups: [['all power to shields'], ['divert power to shields'], ['maximum power to shields'], ['full power to shields']] },
   power_engines_max: { groups: [['all power to engines'], ['divert power to engines'], ['maximum power to engines'], ['full power to engines']] },
   power_weapons_max: { groups: [['all power to weapons'], ['diverting power to weapons'], ['divert power to weapons'], ['maximum power to weapons']] },
@@ -155,6 +173,9 @@ export function eventForCallout(id: string): SoundEvent | null {
   if (id === 'qt-arrive') return 'quantum_arrived'
   if (id === 'cs-up') return 'crimestat_up'
   if (id === 'cs-clear') return 'crimestat_clear'
+  if (id === 'o2') return 'oxygen_low'
+  if (id === 'rad') return 'radiation_high'
+  if (id === 'g-high') return 'high_g'
   return 'master_caution'
 }
 

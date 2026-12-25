@@ -179,8 +179,13 @@ export function grammarPhrases(keyphrase: string): string[] {
     'all power to engines',
     'all power to weapons',
     'give remaining power to engines',
+    'give remaining power to shields',
+    'give remaining power to weapons',
     'reset power levels',
-    'power up the ship'
+    'reset power',
+    'power up the ship',
+    'drop the gear',
+    'pop the doors'
   ]) {
     phrases.add(extra)
     phrases.add(`${wake} ${extra}`)

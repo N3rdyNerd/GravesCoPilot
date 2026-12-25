@@ -49,23 +49,27 @@ export async function playClip(bytes: ArrayBuffer | Uint8Array, config: AppConfi
   })
 }
 
-export async function playEvent(event: SoundEvent, config: AppConfig, matches: Record<string, string[]>): Promise<boolean> {
+export async function playEvent(
+  event: SoundEvent,
+  config: AppConfig,
+  matches: Record<string, string[]>
+): Promise<{ played: boolean; clip: string | null }> {
   if (config.voiceAttackEnabled && config.voiceAttackCommands[event]) {
     await window.graves.voiceAttack(config.voiceAttackCommands[event])
-    return true
+    return { played: true, clip: `voiceattack:${config.voiceAttackCommands[event]}` }
   }
-  if (!config.soundPackEnabled || !config.soundPackPath) return false
+  if (!config.soundPackEnabled || !config.soundPackPath) return { played: false, clip: null }
   const override = config.soundPackOverrides[event]
   const paths = override ? [override] : matches[event] ?? []
   const chosen = pickClip(paths, lastClip.get(event) ?? null)
-  if (!chosen) return false
+  if (!chosen) return { played: false, clip: null }
   lastClip.set(event, chosen)
   window.speechSynthesis.cancel()
   const bytes = await window.graves.readSoundClip(chosen)
   if (config.commsFilter) await playChirp('open', config.ttsVolume)
   await playClip(bytes, config)
   if (config.commsFilter) await playChirp('close', config.ttsVolume)
-  return true
+  return { played: true, clip: chosen }
 }
 
 export function soundEventForCallout(id: string): SoundEvent {

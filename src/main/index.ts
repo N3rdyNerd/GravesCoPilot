@@ -18,6 +18,8 @@ import { ConfigStore } from './config-store'
 import { fireVoiceAttack, readClip, scanSoundPack } from './soundpack'
 import { SpeechListener } from './speech'
 import { TelemetryService } from './telemetry-service'
+import { formatEventLog, pushLog, type EventLogEntry } from '../shared/event-log'
+import type { SpeechEvent } from '../shared/speech-events'
 
 let cockpit: BrowserWindow | null = null
 let overlay: BrowserWindow | null = null
@@ -26,6 +28,12 @@ let store: ConfigStore
 let telemetry: TelemetryService
 const speech = new SpeechListener()
 let pttDown = false
+let eventLog: EventLogEntry[] = []
+
+function recordLog(kind: EventLogEntry['kind'], message: string): void {
+  eventLog = pushLog(eventLog, { at: Date.now(), kind, message })
+  broadcast('voice:log', eventLog)
+}
 
 function rendererUrl(page: 'index' | 'overlay'): { url?: string; file?: string } {
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -132,15 +140,31 @@ function registerHotkeys(): void {
 
 function startSpeech(): void {
   const config = store.get()
-  const result = speech.start(config.keyphrase, (text) => {
-    if (pttDown) {
-      void telemetry.handleUtterance(text, 'ptt')
-      return
+  const result = speech.start(
+    config.keyphrase,
+    (text) => {
+      const source = pttDown ? 'ptt' : 'speech'
+      if (!pttDown && config.triggerMode === 'ptt') return
+      void telemetry.handleUtterance(text, source).then((parsed) => {
+        recordLog('parser', `${text} → ${parsed.message}`)
+      })
+    },
+    (event: SpeechEvent) => {
+      if (event.type === 'ready') recordLog('mic', `ready ${event.recognizer} · ${event.phrases} phrases`)
+      if (event.type === 'heard') recordLog('mic', `heard "${event.text}" · ${event.confidence.toFixed(2)} · ${event.grammar}`)
+      if (event.type === 'rejected') recordLog('mic', `rejected "${event.text}" · ${event.confidence.toFixed(2)}`)
+      if (event.type === 'error') recordLog('mic', `error ${event.message}`)
+    },
+    (status) => {
+      broadcast('voice:speech', status)
+      if (status.state === 'listening') broadcast('voice:phase', 'listening' satisfies VoicePhase)
+      if (status.state === 'starting') broadcast('voice:phase', 'starting' satisfies VoicePhase)
+      if (status.state === 'error') broadcast('voice:phase', 'error' satisfies VoicePhase)
+      if (status.state === 'stopped') broadcast('voice:phase', 'idle' satisfies VoicePhase)
+      recordLog('mic', `${status.state}: ${status.message}`)
     }
-    if (config.triggerMode === 'ptt') return
-    void telemetry.handleUtterance(text, 'speech')
-  })
-  if (!result.ok) broadcast('voice:speak', result.message)
+  )
+  if (result.state === 'error') recordLog('mic', result.message)
 }
 
 function createTray(): void {
@@ -178,7 +202,25 @@ function bindIpc(): void {
   ipcMain.handle('telemetry:reconnect', () => telemetry.start())
   ipcMain.handle('voice:command', async (_event, payload: { text: string; source: 'speech' | 'typed' | 'ptt' }) => {
     broadcast('voice:phase', 'triggered' satisfies VoicePhase)
-    return telemetry.handleUtterance(payload.text, payload.source)
+    const result = await telemetry.handleUtterance(payload.text, payload.source)
+    recordLog('parser', `${payload.text} → ${result.message}`)
+    return result
+  })
+  ipcMain.handle('voice:restart', () => {
+    startSpeech()
+    return speech.status
+  })
+  ipcMain.handle('voice:speech', () => speech.status)
+  ipcMain.handle('voice:log', () => eventLog)
+  ipcMain.handle('voice:log-clear', () => {
+    eventLog = []
+    broadcast('voice:log', eventLog)
+    return eventLog
+  })
+  ipcMain.handle('voice:log-export', () => formatEventLog(eventLog))
+  ipcMain.handle('voice:log-add', (_event, entry: { kind: EventLogEntry['kind']; message: string }) => {
+    recordLog(entry.kind, entry.message)
+    return eventLog
   })
   ipcMain.handle('simulator:set', (_event, patch) => {
     telemetry.setSimulatorControls(patch)

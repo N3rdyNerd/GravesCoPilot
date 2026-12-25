@@ -24,6 +24,8 @@ import { ItineraryModule } from './modules/ItineraryModule'
 import { VoiceOrb } from './components/VoiceOrb'
 import { SoundPackPanel } from './components/SoundPackPanel'
 import { CommandReference } from './components/CommandReference'
+import { EventLogPanel } from './components/EventLogPanel'
+import type { EventLogEntry } from '../../shared/event-log'
 import { PowerModule } from './modules/PowerModule'
 import { shouldSpeakTts } from '../../shared/audio-policy'
 import type { SoundEvent } from '../../shared/soundpack'
@@ -41,7 +43,9 @@ export function App() {
   const [status, setStatus] = useState<ConnectionStatus | null>(null)
   const [actions, setActions] = useState<TriggerableAction[]>([])
   const [sim, setSim] = useState<SimulatorControls | null>(null)
-  const [panel, setPanel] = useState<'cockpit' | 'settings' | 'simulator' | 'commands'>('cockpit')
+  const [panel, setPanel] = useState<'cockpit' | 'settings' | 'simulator' | 'commands' | 'logs'>('cockpit')
+  const [eventLog, setEventLog] = useState<EventLogEntry[]>([])
+  const [speechStatus, setSpeechStatus] = useState<{ state: string; message: string } | null>(null)
   const [command, setCommand] = useState('')
   const [log, setLog] = useState<string[]>([])
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
@@ -78,8 +82,12 @@ export function App() {
           const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
           window.speechSynthesis.cancel()
           const played = await playEvent(soundEvent, latest, matches)
-          if (shouldSpeakTts(played, latest)) await speak(text, latest)
-          setVoicePhase(latest.triggerMode === 'ptt' ? 'idle' : 'listening')
+          if (played.played) void window.graves.addEventLog('audio', `${soundEvent} clip ${played.clip}`)
+          else if (shouldSpeakTts(played.played, latest)) {
+            void window.graves.addEventLog('audio', `${soundEvent} TTS "${text}"`)
+            await speak(text, latest)
+          } else void window.graves.addEventLog('audio', `${soundEvent} skipped: no clip & TTS fallback off`)
+          setVoicePhase(await idlePhase(latest.triggerMode))
         })
       }),
       window.graves.onCallout((event) => {
@@ -87,16 +95,28 @@ export function App() {
         void window.graves.getConfig().then(async (latest) => {
           const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
           window.speechSynthesis.cancel()
-          const played = await playEvent(soundEventForCallout(event.id), latest, matches)
-          if (shouldSpeakTts(played, latest)) await speak(event.text, latest)
-          setVoicePhase(latest.triggerMode === 'ptt' ? 'idle' : 'listening')
+          const slot = soundEventForCallout(event.id)
+          const played = await playEvent(slot, latest, matches)
+          if (played.played) void window.graves.addEventLog('audio', `${event.id} → ${slot} clip ${played.clip}`)
+          else if (shouldSpeakTts(played.played, latest)) {
+            void window.graves.addEventLog('audio', `${event.id} → ${slot} TTS "${event.text}"`)
+            await speak(event.text, latest)
+          } else void window.graves.addEventLog('audio', `${event.id} → ${slot} skipped: no clip & TTS fallback off`)
+          setVoicePhase(await idlePhase(latest.triggerMode))
         })
       }),
       window.graves.onConfig((next) => {
         setConfig({ ...next, layouts: ensureTrackerModules(next.layouts) })
         applyAppearance(next.theme, next.reducedMotion)
       }),
-      window.graves.onVoicePhase(setVoicePhase)
+      window.graves.onVoicePhase(setVoicePhase),
+      window.graves.onEventLog(setEventLog),
+      window.graves.onSpeechStatus((status) => {
+        setSpeechStatus(status)
+        if (status.state === 'error') setVoicePhase('error')
+        if (status.state === 'starting') setVoicePhase('starting')
+        if (status.state === 'listening') setVoicePhase('listening')
+      })
     ]
     const loadVoices = () => setVoices(window.speechSynthesis.getVoices())
     loadVoices()
@@ -105,6 +125,12 @@ export function App() {
       setSinks(devices.filter((device) => device.kind === 'audiooutput'))
     })
     void window.graves.scanSoundPack().then((result) => setSoundMatches(result.matches))
+    void window.graves.getEventLog().then(setEventLog)
+    void window.graves.getSpeechStatus().then((status) => {
+      setSpeechStatus(status)
+      if (status.state === 'error') setVoicePhase('error')
+      if (status.state === 'listening') setVoicePhase('listening')
+    })
     return () => {
       offs.forEach((off) => off())
       window.speechSynthesis.removeEventListener('voiceschanged', loadVoices)
@@ -211,6 +237,7 @@ export function App() {
           <button className={panel === 'simulator' ? 'on' : ''} onClick={() => setPanel('simulator')}>Simulator</button>
           <button className={panel === 'settings' ? 'on' : ''} onClick={() => setPanel('settings')}>Settings</button>
           <button className={panel === 'commands' ? 'on' : ''} onClick={() => setPanel('commands')}>Commands</button>
+          <button className={panel === 'logs' ? 'on' : ''} onClick={() => setPanel('logs')}>Logs</button>
           <button onClick={() => void window.graves.toggleOverlay()}>Overlay</button>
         </nav>
       </header>
@@ -459,6 +486,12 @@ export function App() {
         </section>
       )}
 
+      {panel === 'logs' && (
+        <div className="panel logs-page">
+          <EventLogPanel entries={eventLog} onClear={() => void window.graves.clearEventLog().then(setEventLog)} />
+        </div>
+      )}
+
       {panel === 'commands' && (
         <CommandReference
           onTest={(phrase) => {
@@ -565,6 +598,8 @@ export function App() {
             <input type="range" min={0} max={1} step={0.05} value={config.ttsVolume} onChange={(event) => void save({ ttsVolume: Number(event.target.value) })} />
           </label>
           <button onClick={() => void speak('Graves co-pilot online. Systems nominal.', config)}>Test Voice</button>
+          <p className="help">Mic listener: {speechStatus?.state ?? 'unknown'} — {speechStatus?.message ?? 'No status yet.'}</p>
+          <button onClick={() => void window.graves.restartSpeech().then(setSpeechStatus)}>Restart Mic Listener</button>
           <label className="switch">
             <input type="checkbox" checked={config.commsFilter} onChange={(event) => void save({ commsFilter: event.target.checked })} />
             Cockpit Comms Filter
@@ -583,6 +618,7 @@ export function App() {
           <p className="help">Callouts use the Web Speech API. On Windows, SAPI voices appear in the list. Route them with the output picker when the browser engine supports setSinkId.</p>
 
           <SoundPackPanel config={config} save={save} />
+          <EventLogPanel entries={eventLog} onClear={() => void window.graves.clearEventLog().then(setEventLog)} />
 
           <h2>Thresholds</h2>
           <div className="sim-grid">
@@ -705,6 +741,14 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
   )
 }
 
+async function idlePhase(triggerMode: AppConfig['triggerMode']): Promise<VoicePhase> {
+  const status = await window.graves.getSpeechStatus()
+  if (status.state === 'error') return 'error'
+  if (status.state === 'starting') return 'starting'
+  if (status.state === 'stopped') return 'idle'
+  return triggerMode === 'ptt' ? 'idle' : 'listening'
+}
+
 async function speak(text: string, config: AppConfig | null, onEnd?: () => void): Promise<void> {
   if (!config || config.verbosity === 'muted') {
     onEnd?.()
@@ -718,9 +762,12 @@ async function speak(text: string, config: AppConfig | null, onEnd?: () => void)
     utterance.rate = config.ttsRate
     utterance.pitch = config.ttsPitch
     utterance.volume = config.ttsVolume
-    utterance.onend = () => resolve()
+    const finish = () => resolve()
+    utterance.onend = finish
+    utterance.onerror = finish
     window.speechSynthesis.cancel()
     window.speechSynthesis.speak(utterance)
+    window.setTimeout(finish, Math.max(2500, text.length * 80))
   })
   if (config.commsFilter) await playChirp('close', config.ttsVolume)
   onEnd?.()

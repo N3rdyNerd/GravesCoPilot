@@ -13,7 +13,7 @@ export type LinkState =
 export type TriggerMode = 'keyphrase' | 'ptt' | 'both'
 export type Verbosity = 'full' | 'critical' | 'muted'
 export type ThemeId = 'graves' | 'holographic' | 'industrial' | 'obsidian'
-export type VoicePhase = 'idle' | 'listening' | 'triggered' | 'speaking'
+export type VoicePhase = 'idle' | 'listening' | 'triggered' | 'speaking' | 'error' | 'starting'
 
 export interface GaugeReading {
   current: number | null

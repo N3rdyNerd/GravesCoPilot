@@ -28,6 +28,15 @@ const api = {
     ipcRenderer.invoke('telemetry:operator', mode),
   setPower: (allocation: { weapons: number; shields: number; engines: number }): Promise<{ ok: boolean; message: string }> =>
     ipcRenderer.invoke('telemetry:power', allocation),
+  restartSpeech: (): Promise<{ state: string; message: string }> => ipcRenderer.invoke('voice:restart'),
+  getSpeechStatus: (): Promise<{ state: string; message: string }> => ipcRenderer.invoke('voice:speech'),
+  getEventLog: (): Promise<import('../shared/event-log').EventLogEntry[]> => ipcRenderer.invoke('voice:log'),
+  clearEventLog: (): Promise<import('../shared/event-log').EventLogEntry[]> => ipcRenderer.invoke('voice:log-clear'),
+  exportEventLog: (): Promise<string> => ipcRenderer.invoke('voice:log-export'),
+  addEventLog: (kind: 'mic' | 'parser' | 'audio', message: string): Promise<import('../shared/event-log').EventLogEntry[]> =>
+    ipcRenderer.invoke('voice:log-add', { kind, message }),
+  onSpeechStatus: (handler: (status: { state: string; message: string }) => void) => subscribe('voice:speech', handler),
+  onEventLog: (handler: (entries: import('../shared/event-log').EventLogEntry[]) => void) => subscribe('voice:log', handler),
   onState: (handler: (state: CopilotState) => void) => subscribe('telemetry:state', handler),
   onStatus: (handler: (status: ConnectionStatus) => void) => subscribe('telemetry:status', handler),
   onActions: (handler: (actions: TriggerableAction[]) => void) => subscribe('telemetry:actions', handler),

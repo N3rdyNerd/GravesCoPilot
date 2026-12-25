@@ -191,6 +191,12 @@ That writes `dist/GravesCoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.6
+
+- Windows speech recognition now reports ready, heard, rejected, and error events, with longer end-of-speech timeouts and a dictation fallback after the wake keyphrase.
+- Oxygen, radiation, and high-G callouts use their own sound-pack slots and no longer play a heat clip.
+- The Logs tab records mic, parser, and audio events, with Copy Log and Clear.
+
 ### 0.1.0-alpha.5
 
 - Local HCS clips no longer overlap Windows TTS. Fallback TTS only speaks when an event has no clip.
