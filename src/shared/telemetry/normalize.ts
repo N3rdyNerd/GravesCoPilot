@@ -9,6 +9,7 @@ import type {
   SeatContext,
   ShieldState,
   VehicleIdentity,
+  ContractState,
   VitalsState,
   WeaponStateView
 } from '../types'
@@ -281,9 +282,51 @@ function vitalsOf(frame: Rec): VitalsState | null {
     externalTemp: temperature(env?.externalTemperature ?? env?.external_temperature),
     breathable: bool(env?.breathableAtmosphere ?? env?.breathable_atmosphere),
     uec: num(state?.uecBalance ?? state?.uec_balance),
-    crimeStat: num(state?.crimeStat ?? state?.crime_stat),
+    // Proto3 omits a zero CrimeStat, and the schema says 0 means none.
+    crimeStat: state ? (num(state.crimeStat ?? state.crime_stat) ?? 0) : null,
     location: locationName(state?.location),
+    jurisdiction: jurisdictionName(state?.location),
     playerName: str(state?.playerName ?? state?.player_name)
+  }
+}
+
+function jurisdictionName(value: unknown): string | null {
+  const loc = rec(value)
+  const jurisdiction = rec(loc?.jurisdiction)
+  if (!jurisdiction) return null
+  return str(jurisdiction.displayName) ?? str(jurisdiction.display_name) ?? str(jurisdiction.id)
+}
+
+function contractOf(frame: Rec, previous?: CopilotState | null): ContractState | null {
+  const actorState = rec(rec(frame.actor)?.state)
+  if (!actorState) return previous?.contract ?? null
+  const tracked = rec(actorState.trackedContract ?? actorState.tracked_contract)
+  if (!tracked) {
+    return {
+      tracked: false,
+      revision: null,
+      contractId: null,
+      title: null,
+      giverName: null,
+      objective: null,
+      objectivesCompleted: null,
+      objectivesTotal: null,
+      endsAtUnixMs: null
+    }
+  }
+  const details = rec(tracked.details) ?? null
+  const previousDetails = previous?.contract?.tracked ? previous.contract : null
+  const objective = rec(details?.currentObjective ?? details?.current_objective)
+  return {
+    tracked: true,
+    revision: num(tracked.revision) ?? previousDetails?.revision ?? null,
+    contractId: str(details?.contractId ?? details?.contract_id) ?? previousDetails?.contractId ?? null,
+    title: str(details?.title) ?? previousDetails?.title ?? null,
+    giverName: str(details?.giverName ?? details?.giver_name) ?? previousDetails?.giverName ?? null,
+    objective: str(objective?.text) ?? previousDetails?.objective ?? null,
+    objectivesCompleted: num(details?.objectivesCompleted ?? details?.objectives_completed) ?? previousDetails?.objectivesCompleted ?? null,
+    objectivesTotal: num(details?.objectivesTotal ?? details?.objectives_total) ?? previousDetails?.objectivesTotal ?? null,
+    endsAtUnixMs: num(details?.endsAtUnixMs ?? details?.ends_at_unix_ms) ?? previousDetails?.endsAtUnixMs ?? null
   }
 }
 
@@ -333,6 +376,7 @@ export function emptyState(): CopilotState {
     annunciators: [],
     warnings: [],
     vitals: null,
+    contract: null,
     debug: null,
     seatName: null,
     crewRole: null
@@ -363,6 +407,7 @@ export function normalizeFrame(raw: unknown, previous?: CopilotState | null): Co
     annunciators: annunciatorsOf(vehicleState),
     warnings: [],
     vitals: vitalsOf(frame),
+    contract: contractOf(frame, previous),
     debug: debugOf(frame),
     seatName: str(actorState?.seatName ?? actorState?.seat_name),
     crewRole: enumName(actorState?.crewRole ?? actorState?.crew_role)

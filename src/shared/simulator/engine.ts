@@ -12,6 +12,7 @@ export interface SimulatorControls {
   lights: boolean
   doorsOpen: boolean
   crimeStat: number
+  sampleContract: boolean
   radiation: boolean
   lowOxygen: boolean
   highG: boolean
@@ -28,6 +29,7 @@ export const DEFAULT_CONTROLS: SimulatorControls = {
   lights: true,
   doorsOpen: false,
   crimeStat: 0,
+  sampleContract: true,
   radiation: false,
   lowOxygen: false,
   highG: false
@@ -135,8 +137,23 @@ export class SimulatorEngine {
               { id: 'crusader', displayName: 'Crusader' },
               { id: 'orison', displayName: 'Orison' }
             ],
+            jurisdiction: { id: 'stanton', displayName: 'Stanton' },
             armisticeZone: this.ship.altitude < 80
           },
+          trackedContract: this.controls.sampleContract
+            ? {
+                revision: 1,
+                details: {
+                  contractId: 'haul-orison-hurston',
+                  title: 'Direct Medium Cargo Haul',
+                  giverName: 'Covalex Shipping',
+                  currentObjective: { text: 'Deliver 3/6 boxes to Hurston' },
+                  objectivesCompleted: 1,
+                  objectivesTotal: 3,
+                  endsAtUnixMs: Date.now() + 42 * 60 * 1000
+                }
+              }
+            : undefined,
           crimeStat: this.controls.crimeStat,
           playerName: 'Graves'
         },

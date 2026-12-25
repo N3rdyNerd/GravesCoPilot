@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app } from 'electron'
 import { defaultConfig } from '../shared/config'
+import { ensureTrackerModules } from '../shared/layouts'
 import { isThemeId } from '../shared/themes'
 import type { AppConfig } from '../shared/types'
 
@@ -39,7 +40,7 @@ export class ConfigStore {
         theme: isThemeId(parsed.theme) ? parsed.theme : base.theme,
         reducedMotion: Boolean(parsed.reducedMotion),
         thresholds: { ...base.thresholds, ...(parsed.thresholds ?? {}) },
-        layouts: parsed.layouts ?? base.layouts
+        layouts: ensureTrackerModules(parsed.layouts ?? base.layouts)
       }
     } catch {
       return defaultConfig()

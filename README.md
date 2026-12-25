@@ -104,6 +104,15 @@ Starter modules:
 7. Player Vitals & Status
 8. Quick Action Pad
 9. Performance / System Readout
+10. CrimeStat Tracker
+11. Contract Tracker
+
+When **Edit layout** is on, drag a panel by its title and resize it from the
+gold corner grip or the cyan edge handles. Sizes are saved with the layout.
+
+The Contract Tracker shows the 5.0 telemetry fields that exist: title, giver,
+current objective, completed/total objectives, and timeout. Payout is not in
+the schema. Simulator Mode can play a sample contract.
 
 A missing reading is labelled. A bare zero is not used as a stand-in for "the
 game did not send this".

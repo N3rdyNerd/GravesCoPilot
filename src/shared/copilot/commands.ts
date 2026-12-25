@@ -152,7 +152,9 @@ export function speakQuery(query: StatusQuery, state: CopilotState): string {
     case 'crimestat': {
       const cs = state.vitals?.crimeStat
       if (cs === null || cs === undefined) return 'CrimeStat unknown.'
-      return cs === 0 ? 'CrimeStat clear.' : `CrimeStat ${cs}.`
+      if (cs === 0) return 'CrimeStat clear.'
+      const place = state.vitals?.jurisdiction ?? state.vitals?.location
+      return `CrimeStat ${cs}${place ? ` in ${place}` : ''}.`
     }
     case 'vitals':
       return `Health ${pct(state.vitals?.health.ratio)}. Oxygen ${pct(state.vitals?.oxygen.ratio)}. Heart rate ${state.vitals?.heartRate ?? 'unknown'}.`

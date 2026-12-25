@@ -16,6 +16,8 @@ import {
   ShieldsModule,
   VitalsModule,
   WeaponsModule,
+  CrimeStatModule,
+  ContractModule,
   hazardActive
 } from './modules/Modules'
 import { VoiceOrb } from './components/VoiceOrb'
@@ -204,12 +206,13 @@ export function App() {
             layout={layout}
             isDraggable={editing}
             isResizable={editing}
+            resizeHandles={['s', 'e', 'se', 'sw', 'w']}
             onDragStop={(next) => void onLayout(next)}
             onResizeStop={(next) => void onLayout(next)}
             draggableHandle=".module-title"
           >
             {layout.map((item) => (
-              <div key={item.i} className="module">
+              <div key={item.i} className={`module ${editing ? 'editing' : ''}`}>
                 <div className="module-title">
                   <span>{MODULE_CATALOG.find((mod) => mod.id === item.i)?.title ?? item.i}</span>
                   {editing && (
@@ -284,13 +287,29 @@ export function App() {
             <label>
               CrimeStat
               <input
-                type="number"
+                type="range"
                 min={0}
                 max={5}
                 value={sim.crimeStat}
                 onChange={(event) => void window.graves.setSimulator({ crimeStat: Number(event.target.value) }).then(setSim)}
               />
+              <span className="cs-buttons">
+                {[0, 1, 2, 3, 4, 5].map((level) => (
+                  <button
+                    key={level}
+                    className={sim.crimeStat === level ? 'on' : ''}
+                    onClick={() => void window.graves.setSimulator({ crimeStat: level }).then(setSim)}
+                  >
+                    CS {level}
+                  </button>
+                ))}
+              </span>
             </label>
+            <Toggle
+              label="Sample contract"
+              value={sim.sampleContract}
+              onChange={(sampleContract) => void window.graves.setSimulator({ sampleContract }).then(setSim)}
+            />
           </div>
         </section>
       )}
@@ -462,6 +481,10 @@ function renderModule(id: string, state: CopilotState | null, actions: Triggerab
       return <ActionsModule actions={actions} onTrigger={(name) => void window.graves.trigger(name)} />
     case 'debug':
       return <DebugModule state={state} />
+    case 'crimestat':
+      return <CrimeStatModule state={state} />
+    case 'contract':
+      return <ContractModule state={state} />
     default:
       return null
   }

@@ -245,6 +245,79 @@ export function ActionsModule({
   )
 }
 
+export function CrimeStatModule({ state }: { state: CopilotState }) {
+  const vitals = state.vitals
+  if (!vitals) return <Empty text="CrimeStat appears once your character is in the universe." />
+  const level = vitals.crimeStat ?? 0
+  const threat = level <= 0 ? 'clean' : level >= 3 ? 'high' : 'wanted'
+  return (
+    <div className={`crime-board ${threat}`}>
+      <div className="crime-level">
+        <span>CS {level}</span>
+        <b>{crimeLabel(level)}</b>
+      </div>
+      <div className="crime-pips" aria-label={`CrimeStat ${level} of 5`}>
+        {[1, 2, 3, 4, 5].map((pip) => (
+          <i key={pip} className={pip <= level ? 'on' : ''} />
+        ))}
+      </div>
+      <div className={`crime-badge ${threat}`}>{level === 0 ? 'Clean record' : level >= 3 ? 'High threat' : 'Wanted'}</div>
+      <Readout label="Jurisdiction" value={vitals.jurisdiction ?? 'None'} />
+      <Readout label="Location" value={vitals.location ?? 'Unknown'} />
+    </div>
+  )
+}
+
+export function ContractModule({ state }: { state: CopilotState }) {
+  const contract = state.contract
+  if (!contract?.tracked) {
+    return (
+      <div className="contract-board empty-contract">
+        <Empty text="No tracked contract in telemetry. Accept a contract and track it on the HUD." />
+        <p className="help">Live 5.0 fields: title, giver, current objective, completed/total objectives, timeout. Payout and a separate contract location are not in the telemetry schema.</p>
+      </div>
+    )
+  }
+  const remaining = contract.endsAtUnixMs === null ? null : Math.max(0, contract.endsAtUnixMs - Date.now())
+  return (
+    <div className="contract-board">
+      <div className="contract-title">
+        <b>{contract.title ?? 'Tracked contract'}</b>
+        <span>{contract.giverName ?? 'Unknown giver'}</span>
+      </div>
+      <Readout label="Objective" value={contract.objective ?? 'No visible objective'} />
+      <Readout
+        label="Progress"
+        value={
+          contract.objectivesTotal === null
+            ? '—'
+            : `${contract.objectivesCompleted ?? 0} / ${contract.objectivesTotal}`
+        }
+      />
+      <Readout label="Timeout" value={remaining === null ? 'No time limit' : formatRemain(remaining)} />
+      <Readout label="Contract id" value={contract.contractId ?? '—'} />
+      <p className="help">Payout is not exposed by Star Citizen 5.0 telemetry. Location is your current position, not a contract waypoint.</p>
+      <Readout label="You are at" value={state.vitals?.location ?? 'Unknown'} />
+    </div>
+  )
+}
+
+function crimeLabel(level: number): string {
+  if (level <= 0) return 'Clean'
+  if (level === 1) return 'Misdemeanor'
+  if (level === 2) return 'Felony'
+  if (level === 3) return 'High Threat'
+  if (level === 4) return 'High Threat'
+  return 'High Threat'
+}
+
+function formatRemain(ms: number): string {
+  const total = Math.ceil(ms / 1000)
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`
+}
+
 export function DebugModule({ state }: { state: CopilotState }) {
   const debug = state.debug
   if (!debug) {

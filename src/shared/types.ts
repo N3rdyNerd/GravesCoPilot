@@ -87,7 +87,20 @@ export interface VitalsState {
   uec: number | null
   crimeStat: number | null
   location: string | null
+  jurisdiction: string | null
   playerName: string | null
+}
+
+export interface ContractState {
+  tracked: boolean
+  revision: number | null
+  contractId: string | null
+  title: string | null
+  giverName: string | null
+  objective: string | null
+  objectivesCompleted: number | null
+  objectivesTotal: number | null
+  endsAtUnixMs: number | null
 }
 
 export interface DebugState {
@@ -126,6 +139,7 @@ export interface CopilotState {
   annunciators: AnnunciatorView[]
   warnings: string[]
   vitals: VitalsState | null
+  contract: ContractState | null
   debug: DebugState | null
   seatName: string | null
   crewRole: string | null

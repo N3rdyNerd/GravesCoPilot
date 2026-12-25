@@ -83,6 +83,16 @@ export class CalloutEngine {
       this.thresholdUp(events, 'rad', radiation, t.radiationWarn, 0.08, now, true, 'Radiation warning.')
     }
 
+    const crime = state.vitals?.crimeStat
+    const prevCrime = prev?.vitals?.crimeStat
+    if (crime !== null && crime !== undefined && prevCrime !== null && prevCrime !== undefined) {
+      if (crime > prevCrime) {
+        this.speak(events, 'cs-up', now, crime >= 3, `CrimeStat increased to ${crime}.`)
+      } else if (prevCrime > 0 && crime === 0) {
+        this.speak(events, 'cs-clear', now, false, 'CrimeStat cleared.')
+      }
+    }
+
     const body = state.vitals?.bodyTemp.current
     if (body !== null && body !== undefined) {
       this.thresholdDown(events, 'temp-low', body, t.tempLow, 1.5, now, true, 'Body temperature low.')
