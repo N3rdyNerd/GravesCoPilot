@@ -1,6 +1,6 @@
 {
   "name": "graves-copilot",
-  "version": "0.1.0-alpha.7.1",
+  "version": "0.1.0-alpha.8",
   "description": "O.R.B.I.T. CoPilot — Onboard Real-time Bridge & Interface Telemetry for Star Citizen 5.0",
   "author": "Graves Collective",
   "license": "Apache-2.0",
@@ -19,6 +19,7 @@
   "dependencies": {
     "@grpc/grpc-js": "^1.13.4",
     "@grpc/proto-loader": "^0.7.15",
+    "@huggingface/transformers": "^4.3.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-grid-layout": "^1.5.1"

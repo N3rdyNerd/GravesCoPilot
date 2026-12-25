@@ -3,6 +3,8 @@ import type { PowerIntent } from '../power'
 import { stripFillers, tokenScore, tokenizeCommand } from './fuzzy'
 import { isMarkCancel, isMarkExecute, stripOnMyMark } from '../on-my-mark'
 import { matchWakePrefix, wakeAliases } from '../wake-aliases'
+import { learnedCommandFor } from '../learned-phrases'
+import type { LearnedPhrase } from '../types'
 
 export interface CommandSpec {
   phrases: string[]
@@ -153,9 +155,13 @@ export function parseCommand(
   utterance: string,
   keyphrase: string,
   requireKeyphrase: boolean,
-  options?: { armed?: boolean }
+  options?: { armed?: boolean; learnedPhrases?: LearnedPhrase[]; skipLearned?: boolean }
 ): ParsedCommand | null {
   const spoken = normalizeSpeech(utterance)
+  if (!options?.skipLearned && options?.learnedPhrases?.length) {
+    const mapped = learnedCommandFor(utterance, keyphrase, options.learnedPhrases)
+    if (mapped) return parseCommand(mapped, keyphrase, false, { ...options, skipLearned: true })
+  }
   if (options?.armed) {
     if (isMarkExecute(spoken) || isMarkExecute(stripKeyphrase(utterance, keyphrase).rest)) {
       return { kind: 'companion', phrase: spoken, companion: 'wake', label: 'Mark execute', soundEvent: 'mark_executed' }

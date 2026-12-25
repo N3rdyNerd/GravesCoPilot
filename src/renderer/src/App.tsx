@@ -35,6 +35,10 @@ import { actionForMode, deriveMode, headerModeActive, modeLabel } from '../../sh
 import { arriveIfMatched, courseMismatch, sampleItinerary } from '../../shared/itinerary'
 import { playEvent, soundEventForCallout, speakLine } from './audio'
 import { voicePriorityFor } from '../../shared/audio-channel'
+import { WhisperMic } from './whisper-mic'
+import { reflexModeLabel } from '../../shared/reflex'
+import { COMMAND_CATALOG } from '../../shared/copilot/commands'
+import type { LearnedPhrase, ReflexSettings, SpeechEngineId } from '../../shared/types'
 
 const Grid = WidthProvider(GridLayout)
 
@@ -59,6 +63,8 @@ export function App() {
   const reducedMotion = usePrefersReducedMotion(Boolean(config?.reducedMotion))
   const lastArrival = useRef('')
   const lastMismatch = useRef('')
+  const whisperMic = useRef(new WhisperMic())
+  const [whisperStatus, setWhisperStatus] = useState<{ ready: boolean; downloading: boolean; progress: number; message: string } | null>(null)
 
   useEffect(() => {
     void window.graves.getConfig().then((next) => {
@@ -125,6 +131,18 @@ export function App() {
         if (status.state === 'error') setVoicePhase('error')
         if (status.state === 'starting') setVoicePhase('starting')
         if (status.state === 'listening') setVoicePhase('listening')
+      }),
+      window.graves.onWhisperStatus(setWhisperStatus),
+      window.graves.onWhisperListen((listening) => {
+        if (!listening) {
+          whisperMic.current.stop()
+          return
+        }
+        void whisperMic.current.start((samples, sampleRate) => {
+          void window.graves.transcribeWhisper(samples, sampleRate)
+        }).catch((error: unknown) => {
+          void window.graves.addEventLog('mic', `error Whisper mic ${error instanceof Error ? error.message : 'unavailable'}`)
+        })
       })
     ]
     const loadVoices = () => setVoices(window.speechSynthesis.getVoices())
@@ -135,6 +153,8 @@ export function App() {
     })
     void window.graves.scanSoundPack().then((result) => setSoundMatches(result.matches))
     void window.graves.getEventLog().then(setEventLog)
+    void window.graves.getWhisperStatus().then(setWhisperStatus)
+    void window.graves.ensureWhisper().then(setWhisperStatus)
     void window.graves.getSpeechStatus().then((status) => {
       setSpeechStatus(status)
       if (status.state === 'error') setVoicePhase('error')
@@ -236,6 +256,7 @@ export function App() {
             </span>
           </div>
         </div>
+        <span className={`reflex-pill reflex-${config.reflex?.mode ?? 'off'}`}>{reflexModeLabel(config.reflex?.mode ?? 'off')}</span>
         <div className="mode-bar">
           {(['nav', 'scm', 'stealth', 'mining', 'salvage', 'scanning', 'quantum'] as const).map((entry) => (
             <button
@@ -421,7 +442,10 @@ export function App() {
               />
             </label>
             <button onClick={() => void window.graves.setSimulator({ quantumInterdict: true }).then(setSim)}>Simulate interdiction</button>
+            <button onClick={() => void window.graves.setSimulator({ quantumJump: true, quantumEtaSeconds: 40 }).then(() => window.graves.setSimulator({ quantumInterdict: true })).then(setSim)}>Test Quantum Interdiction</button>
             <Toggle label="Missile lock" value={sim.missileLock} onChange={(missileLock) => void window.graves.setSimulator({ missileLock }).then(setSim)} />
+            <button onClick={() => void window.graves.setSimulator({ missileLock: true }).then(setSim)}>Test Missile Lock</button>
+            <button onClick={() => void window.graves.setSimulator({ lowShields: true }).then(setSim)}>Test Low Shields</button>
             <Toggle label="Gear down" value={sim.gearDown} onChange={(gearDown) => void window.graves.setSimulator({ gearDown }).then(setSim)} />
             <Toggle label="Lights" value={sim.lights} onChange={(lights) => void window.graves.setSimulator({ lights }).then(setSim)} />
             <Toggle label="Doors open" value={sim.doorsOpen} onChange={(doorsOpen) => void window.graves.setSimulator({ doorsOpen }).then(setSim)} />
@@ -537,7 +561,18 @@ export function App() {
 
       {panel === 'logs' && (
         <div className="panel logs-page">
-          <EventLogPanel entries={eventLog} onClear={() => void window.graves.clearEventLog().then(setEventLog)} />
+          <EventLogPanel
+            entries={eventLog}
+            learnedPhrases={config.learnedPhrases ?? []}
+            onClear={() => void window.graves.clearEventLog().then(setEventLog)}
+            onTeach={(heard, mapped) => {
+              const next: LearnedPhrase[] = [
+                { id: `${Date.now()}`, heard: heard.toLowerCase(), command: mapped },
+                ...(config.learnedPhrases ?? []).filter((entry) => entry.heard !== heard.toLowerCase())
+              ]
+              void save({ learnedPhrases: next })
+            }}
+          />
         </div>
       )}
 
@@ -588,6 +623,94 @@ export function App() {
             the game is not running or telemetry is off.
           </p>
           <button onClick={() => void window.graves.reconnect()}>Reconnect</button>
+
+          <h2>Speech Engine</h2>
+          <label>
+            Speech Engine
+            <select value={config.speechEngine ?? 'whisper'} onChange={(event) => void save({ speechEngine: event.target.value as SpeechEngineId })}>
+              <option value="whisper">Local Whisper (Recommended)</option>
+              <option value="windows">Windows Speech (System.Speech)</option>
+            </select>
+          </label>
+          <p className="help">
+            {whisperStatus?.message ?? 'Checking Whisper model…'}
+            {config.speechEngine === 'whisper' && !whisperStatus?.ready ? ' Windows Speech is used until the local model is ready.' : ''}
+          </p>
+          {(whisperStatus?.downloading || (config.speechEngine === 'whisper' && !whisperStatus?.ready)) && (
+            <div className="whisper-progress" aria-label="Whisper download progress">
+              <i style={{ width: `${whisperStatus?.progress ?? 0}%` }} />
+            </div>
+          )}
+          <button onClick={() => void window.graves.ensureWhisper().then(setWhisperStatus)}>Download / refresh Whisper model</button>
+
+          <h2>Co-Pilot Reflex</h2>
+          <label>
+            Reflex mode
+            <select
+              value={config.reflex?.mode ?? 'off'}
+              onChange={(event) => void save({ reflex: { ...config.reflex, mode: event.target.value as ReflexSettings['mode'] } })}
+            >
+              <option value="off">Off</option>
+              <option value="confirm">Confirm-to-Fire</option>
+              <option value="auto">Full Auto</option>
+            </select>
+          </label>
+          <p className="help">
+            Confirm-to-Fire calls the threat and opens a 5-second window: say Go, Mark, or Do it with no wake word.
+            Full Auto fires the ship action immediately. Enable Full Auto only if you want Netty to press controls without confirmation.
+          </p>
+          {([
+            ['missileLock', 'Missile Lock → Deploy Countermeasures'],
+            ['shieldsLow', 'Shields Below Threshold → Max Power to Shields'],
+            ['quantumInterdict', 'Quantum Interdiction → Combat Mode (SCM)'],
+            ['hullCritical', 'Hull Critical → Max Power to Shields + Alert'],
+            ['healthCritical', 'On-Foot Health Critical → Use Medpen']
+          ] as const).map(([key, label]) => (
+            <div key={key} className="reflex-rule">
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={config.reflex[key].enabled}
+                  onChange={(event) => void save({ reflex: { ...config.reflex, [key]: { ...config.reflex[key], enabled: event.target.checked } } })}
+                />
+                {label}
+              </label>
+              {typeof config.reflex[key].threshold === 'number' && (
+                <label>
+                  Threshold {Math.round((config.reflex[key].threshold ?? 0) * 100)}%
+                  <input
+                    type="range"
+                    min={10}
+                    max={80}
+                    value={Math.round((config.reflex[key].threshold ?? 0.3) * 100)}
+                    onChange={(event) => void save({ reflex: { ...config.reflex, [key]: { ...config.reflex[key], threshold: Number(event.target.value) / 100 } } })}
+                  />
+                </label>
+              )}
+              <label>
+                Cooldown {config.reflex[key].cooldownSec}s
+                <input
+                  type="number"
+                  min={3}
+                  max={60}
+                  value={config.reflex[key].cooldownSec}
+                  onChange={(event) => void save({ reflex: { ...config.reflex, [key]: { ...config.reflex[key], cooldownSec: Number(event.target.value) } } })}
+                />
+              </label>
+            </div>
+          ))}
+
+          <h2>Learned Phrases</h2>
+          <p className="help">Taught phrases are checked before the normal command parser.</p>
+          {(config.learnedPhrases ?? []).map((entry) => (
+            <div key={entry.id} className="learned-row">
+              <span>“{entry.heard}” → {entry.command}</span>
+              <button onClick={() => void save({ learnedPhrases: config.learnedPhrases.filter((item) => item.id !== entry.id) })}>Delete</button>
+            </div>
+          ))}
+          <LearnedPhraseAdder
+            onAdd={(heard, mapped) => void save({ learnedPhrases: [{ id: `${Date.now()}`, heard: heard.toLowerCase(), command: mapped }, ...(config.learnedPhrases ?? [])] })}
+          />
 
           <h2>Voice / Co-Pilot Audio</h2>
           <label className="switch">
@@ -684,7 +807,18 @@ export function App() {
           <p className="help">Callouts use the Web Speech API. On Windows, SAPI voices appear in the list. Route them with the output picker when the browser engine supports setSinkId.</p>
 
           <SoundPackPanel config={config} save={save} />
-          <EventLogPanel entries={eventLog} onClear={() => void window.graves.clearEventLog().then(setEventLog)} />
+          <EventLogPanel
+            entries={eventLog}
+            learnedPhrases={config.learnedPhrases ?? []}
+            onClear={() => void window.graves.clearEventLog().then(setEventLog)}
+            onTeach={(heard, mapped) => {
+              const next: LearnedPhrase[] = [
+                { id: `${Date.now()}`, heard: heard.toLowerCase(), command: mapped },
+                ...(config.learnedPhrases ?? []).filter((entry) => entry.heard !== heard.toLowerCase())
+              ]
+              void save({ learnedPhrases: next })
+            }}
+          />
 
           <h2>Thresholds</h2>
           <div className="sim-grid">
@@ -737,6 +871,30 @@ export function App() {
           ))}
         </div>
       </footer>
+    </div>
+  )
+}
+
+function LearnedPhraseAdder({ onAdd }: { onAdd: (heard: string, command: string) => void }) {
+  const [heard, setHeard] = useState('')
+  const [mapped, setMapped] = useState(COMMAND_CATALOG[0]?.phrases[0] ?? 'shield status')
+  return (
+    <div className="learned-row">
+      <input value={heard} onChange={(event) => setHeard(event.target.value)} placeholder="Heard phrase" />
+      <select value={mapped} onChange={(event) => setMapped(event.target.value)}>
+        {[...new Set(COMMAND_CATALOG.map((entry) => entry.phrases[0]))].map((phrase) => (
+          <option key={phrase} value={phrase}>{phrase}</option>
+        ))}
+      </select>
+      <button
+        onClick={() => {
+          if (!heard.trim()) return
+          onAdd(heard.trim(), mapped)
+          setHeard('')
+        }}
+      >
+        Add
+      </button>
     </div>
   )
 }

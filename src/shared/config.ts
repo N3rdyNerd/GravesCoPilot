@@ -1,5 +1,6 @@
 import { DEFAULT_LAYOUTS, cloneLayouts } from './layouts'
 import { emptyItinerary } from './itinerary'
+import { DEFAULT_REFLEX } from './reflex'
 import { DEFAULT_THRESHOLDS, type AppConfig } from './types'
 
 export function defaultConfig(): AppConfig {
@@ -41,6 +42,9 @@ export function defaultConfig(): AppConfig {
     chatter: 'normal',
     chatterMuted: false,
     markTimeoutSec: 45,
-    wakeMigratedToNetty: true
+    wakeMigratedToNetty: true,
+    speechEngine: 'whisper',
+    learnedPhrases: [],
+    reflex: structuredClone(DEFAULT_REFLEX)
   }
 }

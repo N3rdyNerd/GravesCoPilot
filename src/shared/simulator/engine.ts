@@ -31,6 +31,7 @@ export interface SimulatorControls {
   quantumEtaSeconds: number
   quantumInterdict: boolean
   missileLock: boolean
+  lowShields: boolean
 }
 
 export const DEFAULT_CONTROLS: SimulatorControls = {
@@ -62,7 +63,8 @@ export const DEFAULT_CONTROLS: SimulatorControls = {
   powerEngines: 34,
   quantumEtaSeconds: 360,
   quantumInterdict: false,
-  missileLock: false
+  missileLock: false,
+  lowShields: false
 }
 
 interface SimShip {
@@ -82,6 +84,7 @@ interface SimShip {
 export class SimulatorEngine {
   controls: SimulatorControls = { ...DEFAULT_CONTROLS }
   sequence = 0
+  private interdictHold = -1
   private ship: SimShip = {
     shields: [1, 1, 1, 1],
     hull: 1,
@@ -99,14 +102,17 @@ export class SimulatorEngine {
   setControls(patch: Partial<SimulatorControls>): void {
     this.controls = { ...this.controls, ...patch }
     if (patch.shieldHit) this.applyHit(patch.shieldHit)
+    if (patch.lowShields) this.ship.shields = this.ship.shields.map(() => 0.18)
     if (patch.quantumJump === true) this.beginJump()
     if (patch.quantumJump === false && this.ship.qtState !== 'IDLE') this.resetQuantum()
     if (patch.quantumEtaSeconds !== undefined && this.ship.qtState === 'TRAVELING') {
       this.ship.eta = Math.max(0, patch.quantumEtaSeconds)
     }
     if (patch.quantumInterdict) {
-      this.resetQuantum()
-      this.controls.quantumJump = false
+      this.ship.qtState = 'TRAVELING'
+      this.ship.eta = Math.max(20, this.controls.quantumEtaSeconds)
+      this.controls.quantumJump = true
+      this.interdictHold = 0
       this.controls.quantumInterdict = false
     }
   }
@@ -338,6 +344,14 @@ export class SimulatorEngine {
   }
 
   private step(dt: number): void {
+    if (this.interdictHold >= 0) {
+      this.interdictHold += 1
+      if (this.interdictHold >= 2) {
+        this.resetQuantum()
+        this.controls.quantumJump = false
+        this.interdictHold = -1
+      }
+    }
     if (this.controls.drainFuel && this.controls.context !== 'on-foot') {
       this.ship.hydrogen = Math.max(0, this.ship.hydrogen - dt * 0.004)
       if (this.ship.qtState === 'TRAVELING') {

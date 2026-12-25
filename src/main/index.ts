@@ -23,6 +23,8 @@ import { APP_NAME } from '../shared/branding'
 import { formatEventLog, pushLog, type EventLogEntry } from '../shared/event-log'
 import type { SpeechEvent } from '../shared/speech-events'
 import { CommandDedupe } from '../shared/command-dedupe'
+import { WhisperEngine } from './whisper'
+import { resolveSpeechEngine } from '../shared/speech-engine'
 
 let cockpit: BrowserWindow | null = null
 let overlay: BrowserWindow | null = null
@@ -31,6 +33,7 @@ let store: ConfigStore
 let telemetry: TelemetryService
 const speech = new SpeechListener()
 const nettyPack = new NettyPack()
+const whisper = new WhisperEngine()
 let pttDown = false
 let eventLog: EventLogEntry[] = []
 let speechArmed = false
@@ -153,22 +156,41 @@ function registerHotkeys(): void {
   })
 }
 
+function handleHeard(text: string): void {
+  const config = store.get()
+  const source = pttDown ? 'ptt' : 'speech'
+  if (!pttDown && config.triggerMode === 'ptt') return
+  if (!commandDedupe.accept(text)) {
+    recordLog('parser', `${text} → ignored duplicate utterance`)
+    return
+  }
+  void telemetry.handleUtterance(text, source).then((parsed) => {
+    recordLog('parser', `${text} → ${parsed.message}`)
+    syncSpeechArmed()
+  })
+}
+
 function startSpeech(force = false): void {
   const config = store.get()
+  const engine = resolveSpeechEngine(config.speechEngine, whisper.status.ready)
+  if (config.speechEngine === 'whisper' && !whisper.status.ready) {
+    void whisper.ensure((status) => broadcast('whisper:status', status)).then((status) => {
+      broadcast('whisper:status', status)
+      if (status.ready) startSpeech(true)
+    })
+  }
+  if (engine === 'whisper') {
+    speech.stop()
+    broadcast('voice:whisper-listen', true)
+    broadcast('voice:speech', { state: 'listening', message: 'Listening with local Whisper.' })
+    broadcast('voice:phase', (speechArmed ? 'armed' : 'listening') satisfies VoicePhase)
+    recordLog('mic', 'listening: Local Whisper')
+    return
+  }
+  broadcast('voice:whisper-listen', false)
   const result = speech.start(
     config.keyphrase,
-    (text) => {
-      const source = pttDown ? 'ptt' : 'speech'
-      if (!pttDown && config.triggerMode === 'ptt') return
-      if (!commandDedupe.accept(text)) {
-        recordLog('parser', `${text} → ignored duplicate utterance`)
-        return
-      }
-      void telemetry.handleUtterance(text, source).then((parsed) => {
-        recordLog('parser', `${text} → ${parsed.message}`)
-        syncSpeechArmed()
-      })
-    },
+    (text) => handleHeard(text),
     (event: SpeechEvent) => {
       if (event.type === 'ready') recordLog('mic', `ready ${event.recognizer} · ${event.phrases} phrases`)
       if (event.type === 'heard') recordLog('mic', `heard "${event.text}" · ${event.confidence.toFixed(2)} · ${event.grammar}`)
@@ -210,7 +232,7 @@ function bindIpc(): void {
     telemetry.applyConfig(next)
     broadcast('config:state', next)
     registerHotkeys()
-    if (typeof patch.keyphrase === 'string' || typeof patch.triggerMode === 'string') startSpeech(true)
+    if (typeof patch.keyphrase === 'string' || typeof patch.triggerMode === 'string' || typeof patch.speechEngine === 'string') startSpeech(true)
     if (typeof patch.overlayLocked === 'boolean') applyOverlayLock(patch.overlayLocked)
     if (typeof patch.overlayVisible === 'boolean') setOverlayVisible(patch.overlayVisible)
     return next
@@ -294,6 +316,22 @@ function bindIpc(): void {
   ipcMain.handle('netty:pick', (_event, slot: string) => nettyPack.pick(slot))
   ipcMain.handle('netty:read', (_event, file: string) => nettyPack.read(file))
   ipcMain.handle('voice:mark', () => telemetry.markState())
+  ipcMain.handle('whisper:status', () => whisper.status)
+  ipcMain.handle('whisper:ensure', async () => {
+    const status = await whisper.ensure((next) => broadcast('whisper:status', next))
+    broadcast('whisper:status', status)
+    if (status.ready && store.get().speechEngine === 'whisper') startSpeech(true)
+    return status
+  })
+  ipcMain.handle('whisper:transcribe', async (_event, payload: { samples: Float32Array; sampleRate: number }) => {
+    const samples = payload.samples instanceof Float32Array ? payload.samples : Float32Array.from(payload.samples)
+    const text = await whisper.transcribe(samples, payload.sampleRate)
+    if (text) {
+      recordLog('mic', `heard "${text}" · whisper`)
+      handleHeard(text)
+    }
+    return text
+  })
   ipcMain.handle('soundpack:voiceattack', (_event, command: string) => {
     fireVoiceAttack(store.get().voiceAttackPath, command)
   })
@@ -314,6 +352,9 @@ app.whenReady().then(() => {
   telemetry.on('callout', (event) => {
     broadcast('voice:callout', event)
     broadcast('voice:phase', 'speaking' satisfies VoicePhase)
+  })
+  telemetry.on('reflex', (payload: { id: string; mode: string; label: string; phase: string }) => {
+    recordLog('parser', `Reflex ${payload.phase} · ${payload.id} · ${payload.label} · ${payload.mode}`)
   })
   telemetry.on('mark', (payload) => {
     recordLog('parser', `On My Mark ${payload.transition}${payload.label ? ` · ${payload.label}` : ''}`)
@@ -344,6 +385,7 @@ app.on('before-quit', () => {
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
   speech.stop()
+  broadcast('voice:whisper-listen', false)
   telemetry.stop()
 })
 

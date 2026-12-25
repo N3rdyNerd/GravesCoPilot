@@ -21,6 +21,8 @@ extraResources:
 asarUnpack:
   - proto/**/*
   - src/speech/**/*
+  - node_modules/onnxruntime-node/**/*
+  - node_modules/@huggingface/transformers/**/*
 win:
   target:
     - target: nsis

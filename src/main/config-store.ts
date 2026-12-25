@@ -5,7 +5,8 @@ import { defaultConfig } from '../shared/config'
 import { ensureTrackerModules } from '../shared/layouts'
 import { parseItinerary, emptyItinerary } from '../shared/itinerary'
 import { isThemeId } from '../shared/themes'
-import type { AppConfig } from '../shared/types'
+import { DEFAULT_REFLEX } from '../shared/reflex'
+import type { AppConfig, LearnedPhrase, ReflexSettings } from '../shared/types'
 
 export class ConfigStore {
   private readonly path: string
@@ -29,7 +30,9 @@ export class ConfigStore {
       layouts: patch.layouts ?? this.data.layouts,
       itinerary: patch.itinerary ? safeItinerary(patch.itinerary) : this.data.itinerary,
       soundPackOverrides: patch.soundPackOverrides ?? this.data.soundPackOverrides,
-      voiceAttackCommands: patch.voiceAttackCommands ?? this.data.voiceAttackCommands
+      voiceAttackCommands: patch.voiceAttackCommands ?? this.data.voiceAttackCommands,
+      learnedPhrases: patch.learnedPhrases ?? this.data.learnedPhrases,
+      reflex: patch.reflex ? mergeReflex(this.data.reflex, patch.reflex) : this.data.reflex
     }
     this.write()
     return this.data
@@ -60,7 +63,10 @@ export class ConfigStore {
         chatterMuted: Boolean(parsed.chatterMuted),
         markTimeoutSec: clamp(parsed.markTimeoutSec, 10, 120, base.markTimeoutSec),
         keyphrase: migrateWake(parsed),
-        wakeMigratedToNetty: true
+        wakeMigratedToNetty: true,
+        speechEngine: parsed.speechEngine === 'windows' ? 'windows' : 'whisper',
+        learnedPhrases: Array.isArray(parsed.learnedPhrases) ? parsed.learnedPhrases.filter(isLearned) : [],
+        reflex: mergeReflex(DEFAULT_REFLEX, parsed.reflex)
       }
     } catch {
       return defaultConfig()
@@ -85,6 +91,24 @@ function migrateWake(parsed: Partial<AppConfig>): string {
   if (parsed.wakeMigratedToNetty) return typeof parsed.keyphrase === 'string' && parsed.keyphrase.trim() ? parsed.keyphrase : 'Netty'
   if (!parsed.keyphrase || parsed.keyphrase === 'Computer') return 'Netty'
   return parsed.keyphrase
+}
+
+function isLearned(value: unknown): value is LearnedPhrase {
+  if (!value || typeof value !== 'object') return false
+  const rec = value as Partial<LearnedPhrase>
+  return typeof rec.id === 'string' && typeof rec.heard === 'string' && typeof rec.command === 'string'
+}
+
+function mergeReflex(base: ReflexSettings, patch?: Partial<ReflexSettings> | null): ReflexSettings {
+  const next = { ...base, ...(patch ?? {}) }
+  return {
+    mode: next.mode === 'confirm' || next.mode === 'auto' ? next.mode : 'off',
+    missileLock: { ...base.missileLock, ...(patch?.missileLock ?? {}) },
+    shieldsLow: { ...base.shieldsLow, ...(patch?.shieldsLow ?? {}) },
+    quantumInterdict: { ...base.quantumInterdict, ...(patch?.quantumInterdict ?? {}) },
+    hullCritical: { ...base.hullCritical, ...(patch?.hullCritical ?? {}) },
+    healthCritical: { ...base.healthCritical, ...(patch?.healthCritical ?? {}) }
+  }
 }
 
 function safeItinerary(raw: unknown) {

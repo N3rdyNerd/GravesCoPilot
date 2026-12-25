@@ -191,6 +191,12 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.8
+
+- Local Whisper can listen offline. Settings chooses Local Whisper or Windows Speech. The model downloads into the app data folder on first use, with a progress bar, and Windows Speech stays active until that download finishes.
+- Teach Netty from the Logs tab: a heard or rejected phrase can be mapped to a command, saved under Learned Phrases, and matched before the normal parser.
+- Co-Pilot Reflex can stay off, wait for a 5-second Go/Mark/Do it confirmation, or fire automatically. Missile lock, low shields, quantum interdiction, critical hull, and on-foot health each have their own toggle, threshold, and cooldown. Simulator buttons test missile lock, low shields, and quantum interdiction.
+
 ### 0.1.0-alpha.7.1
 
 - Only one Windows speech recognizer runs at a time. Restarting the mic, changing the wake word, or switching On My Mark no longer leaves extra listeners that repeat every phrase.

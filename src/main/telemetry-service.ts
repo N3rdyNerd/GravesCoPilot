@@ -4,6 +4,7 @@ import { operatorModeForLabel, parseCommand, resolveActionName, shouldTriggerTog
 import { ChatterEngine } from '../shared/chatter'
 import { isMarkCancel, isMarkExecute, markExpired, type ArmedMark } from '../shared/on-my-mark'
 import { QuantumEtaEngine } from '../shared/quantum-eta'
+import { ReflexEngine } from '../shared/reflex'
 import type { ParsedCommand } from '../shared/types'
 import { balancePower, giveRemaining, halfPower, maxPower, setShare, type PowerAllocation, type PowerIntent } from '../shared/power'
 import { emptyState, normalizeFrame } from '../shared/telemetry/normalize'
@@ -38,6 +39,7 @@ export class TelemetryService extends EventEmitter {
   private armedCommand: ParsedCommand | null = null
   private markTimer: NodeJS.Timeout | null = null
   private greeted = false
+  private reflex = new ReflexEngine()
 
   constructor(config: AppConfig) {
     super()
@@ -173,7 +175,10 @@ export class TelemetryService extends EventEmitter {
     }
 
     const requireKeyphrase = source === 'speech' && this.config.triggerMode !== 'ptt' && !this.armed
-    const effective = parseCommand(text, this.config.keyphrase, requireKeyphrase, { armed: Boolean(this.armed) })
+    const effective = parseCommand(text, this.config.keyphrase, requireKeyphrase, {
+      armed: Boolean(this.armed),
+      learnedPhrases: this.config.learnedPhrases
+    })
 
     if (!effective) return { message: 'Ignored: keyphrase not heard.' }
     if (effective.kind === 'unknown') {
@@ -258,9 +263,23 @@ export class TelemetryService extends EventEmitter {
     return { message: 'No action taken.' }
   }
 
-  private armMark(command: ParsedCommand): void {
+  private async runReflex(now: number): Promise<void> {
+    const fires = this.reflex.evaluate(this.state, this.config.reflex, now)
+    for (const fire of fires) {
+      this.emit('reflex', { id: fire.id, mode: this.config.reflex.mode, label: fire.label, phase: 'trigger' })
+      this.emit('speak', { text: fire.callout, soundEvent: fire.soundEvent })
+      if (this.config.reflex.mode === 'auto') {
+        await this.executeParsed(fire.command)
+        this.emit('reflex', { id: fire.id, mode: 'auto', label: fire.label, phase: 'executed' })
+      } else if (this.config.reflex.mode === 'confirm') {
+        this.armMark({ kind: 'arm', phrase: fire.label, label: fire.label, soundEvent: 'mark_armed', armedCommand: fire.command }, 5000)
+        this.emit('reflex', { id: fire.id, mode: 'confirm', label: fire.label, phase: 'armed' })
+      }
+    }
+  }
+
+  private armMark(command: ParsedCommand, timeoutMs = Math.max(10, this.config.markTimeoutSec) * 1000): void {
     this.clearMark()
-    const timeoutMs = Math.max(10, this.config.markTimeoutSec) * 1000
     this.armed = { phrase: command.phrase, label: command.label ?? command.phrase, armedAt: Date.now(), timeoutMs }
     this.armedCommand = command.armedCommand ?? null
     this.emit('mark', { armed: true, transition: 'armed', label: this.armed.label, timeoutMs })
@@ -381,6 +400,8 @@ export class TelemetryService extends EventEmitter {
 
     const chatter = this.chatter.evaluate(this.state, this.config.chatter, { armed: Boolean(this.armed), now })
     if (chatter && this.config.calloutsEnabled && this.config.verbosity !== 'muted') this.emit('callout', chatter)
+
+    void this.runReflex(now)
 
     if (!this.greeted) {
       this.greeted = true

@@ -15,6 +15,29 @@ export type Verbosity = 'full' | 'critical' | 'muted'
 export type ThemeId = 'graves' | 'holographic' | 'industrial' | 'obsidian'
 export type VoicePhase = 'idle' | 'listening' | 'triggered' | 'speaking' | 'error' | 'starting' | 'armed' | 'summoned'
 export type ChatterLevel = 'off' | 'rare' | 'normal' | 'chatty'
+export type SpeechEngineId = 'whisper' | 'windows'
+export type ReflexMode = 'off' | 'confirm' | 'auto'
+
+export interface LearnedPhrase {
+  id: string
+  heard: string
+  command: string
+}
+
+export interface ReflexRuleConfig {
+  enabled: boolean
+  cooldownSec: number
+  threshold?: number
+}
+
+export interface ReflexSettings {
+  mode: ReflexMode
+  missileLock: ReflexRuleConfig
+  shieldsLow: ReflexRuleConfig
+  quantumInterdict: ReflexRuleConfig
+  hullCritical: ReflexRuleConfig
+  healthCritical: ReflexRuleConfig
+}
 
 export interface GaugeReading {
   current: number | null
@@ -234,6 +257,9 @@ export interface AppConfig {
   chatterMuted: boolean
   markTimeoutSec: number
   wakeMigratedToNetty: boolean
+  speechEngine: SpeechEngineId
+  learnedPhrases: LearnedPhrase[]
+  reflex: ReflexSettings
 }
 
 export interface ItineraryStop {

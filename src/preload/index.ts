@@ -52,7 +52,16 @@ const api = {
   readNettyClip: (file: string): Promise<Uint8Array> => ipcRenderer.invoke('netty:read', file),
   getMarkState: (): Promise<{ armed: boolean; label: string | null; remainingMs: number }> => ipcRenderer.invoke('voice:mark'),
   onMark: (handler: (state: { armed: boolean; transition: string; label: string | null; timeoutMs?: number }) => void) =>
-    subscribe('voice:mark', handler)
+    subscribe('voice:mark', handler),
+  getWhisperStatus: (): Promise<{ ready: boolean; downloading: boolean; progress: number; message: string }> =>
+    ipcRenderer.invoke('whisper:status'),
+  ensureWhisper: (): Promise<{ ready: boolean; downloading: boolean; progress: number; message: string }> =>
+    ipcRenderer.invoke('whisper:ensure'),
+  transcribeWhisper: (samples: Float32Array, sampleRate: number): Promise<string> =>
+    ipcRenderer.invoke('whisper:transcribe', { samples, sampleRate }),
+  onWhisperStatus: (handler: (status: { ready: boolean; downloading: boolean; progress: number; message: string }) => void) =>
+    subscribe('whisper:status', handler),
+  onWhisperListen: (handler: (listening: boolean) => void) => subscribe('voice:whisper-listen', handler)
 }
 
 function subscribe<T>(channel: string, handler: (payload: T) => void): () => void {
