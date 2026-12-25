@@ -7,7 +7,7 @@ import { parseItinerary, emptyItinerary } from '../shared/itinerary'
 import { isThemeId } from '../shared/themes'
 import { DEFAULT_REFLEX } from '../shared/reflex'
 import { DEFAULT_VAD_THRESHOLD } from '../shared/vad'
-import type { AppConfig, LearnedPhrase, ReflexSettings } from '../shared/types'
+import type { AppConfig, BridgeModeId, LearnedPhrase, ReflexSettings } from '../shared/types'
 
 export class ConfigStore {
   private readonly path: string
@@ -69,7 +69,11 @@ export class ConfigStore {
         learnedPhrases: Array.isArray(parsed.learnedPhrases) ? parsed.learnedPhrases.filter(isLearned) : [],
         reflex: mergeReflex(DEFAULT_REFLEX, parsed.reflex),
         micDeviceId: typeof parsed.micDeviceId === 'string' ? parsed.micDeviceId : '',
-        vadThreshold: clamp(parsed.vadThreshold, 0.002, 0.05, DEFAULT_VAD_THRESHOLD)
+        vadThreshold: clamp(parsed.vadThreshold, 0.002, 0.05, DEFAULT_VAD_THRESHOLD),
+        layoutMode: parsed.layoutMode === 'custom' ? 'custom' : 'curated',
+        bridgeMode: isBridgeMode(parsed.bridgeMode) ? parsed.bridgeMode : base.bridgeMode,
+        whisperThreads: parsed.whisperThreads === 1 || parsed.whisperThreads === 4 ? parsed.whisperThreads : 2,
+        listenMode: parsed.listenMode === 'ptt' ? 'ptt' : 'vad'
       }
     } catch {
       return defaultConfig()
@@ -94,6 +98,10 @@ function migrateWake(parsed: Partial<AppConfig>): string {
   if (parsed.wakeMigratedToNetty) return typeof parsed.keyphrase === 'string' && parsed.keyphrase.trim() ? parsed.keyphrase : 'Netty'
   if (!parsed.keyphrase || parsed.keyphrase === 'Computer') return 'Netty'
   return parsed.keyphrase
+}
+
+function isBridgeMode(value: unknown): value is BridgeModeId {
+  return value === 'nav' || value === 'scm-flight' || value === 'scm-combat' || value === 'mining' || value === 'salvage' || value === 'cargo' || value === 'on-foot' || value === 'fps-combat'
 }
 
 function isLearned(value: unknown): value is LearnedPhrase {

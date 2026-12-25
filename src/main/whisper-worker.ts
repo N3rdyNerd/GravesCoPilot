@@ -2,7 +2,8 @@ import { WHISPER_PROMPT, whisperModelName, whisperTranscribeOptions } from '../s
 import { resampleMono } from '../shared/vad'
 import { applyWhisperWorkerLimits, whisperSessionOptions } from '../shared/whisper-runtime'
 
-applyWhisperWorkerLimits()
+let threadPreset: 1 | 2 | 4 = 2
+applyWhisperWorkerLimits(threadPreset)
 
 type Transcriber = ((audio: Float32Array, options?: Record<string, unknown>) => Promise<{ text?: string } | Array<{ text?: string }>>) & {
   tokenizer?: { get_prompt_ids?: (text: string) => unknown }
@@ -18,6 +19,7 @@ interface WorkerRequest {
   modelDir?: string
   samples?: Float32Array | number[]
   sampleRate?: number
+  threads?: 1 | 2 | 4
 }
 
 function reply(message: unknown): void {
@@ -42,10 +44,10 @@ async function load(modelDir: string): Promise<void> {
   transformers.env.allowLocalModels = true
   transformers.env.allowRemoteModels = true
   if (transformers.env.backends?.onnx?.wasm) {
-    transformers.env.backends.onnx.wasm.numThreads = 2
+    transformers.env.backends.onnx.wasm.numThreads = threadPreset
   }
   const pipeline = await transformers.pipeline('automatic-speech-recognition', whisperModelName(), {
-    session_options: whisperSessionOptions(),
+    session_options: whisperSessionOptions(threadPreset),
     progress_callback: (event: { status?: string; progress?: number; file?: string }) => {
       const progress = typeof event.progress === 'number' ? Math.max(0, Math.min(100, event.progress)) : 0
       reply({
@@ -82,6 +84,14 @@ process.parentPort?.on('message', (event) => {
         process.exit(0)
       }
       if (request.type === 'ensure') {
+        if (request.threads === 1 || request.threads === 2 || request.threads === 4) {
+          if (threadPreset !== request.threads && transcriber) {
+            transcriber = null
+            loading = null
+          }
+          threadPreset = request.threads
+          applyWhisperWorkerLimits(threadPreset)
+        }
         await ensure(request.modelDir ?? '')
         reply({ id: request.id, type: 'ready' })
         return

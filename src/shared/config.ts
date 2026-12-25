@@ -48,6 +48,10 @@ export function defaultConfig(): AppConfig {
     learnedPhrases: [],
     reflex: structuredClone(DEFAULT_REFLEX),
     micDeviceId: '',
-    vadThreshold: DEFAULT_VAD_THRESHOLD
+    vadThreshold: DEFAULT_VAD_THRESHOLD,
+    layoutMode: 'curated',
+    bridgeMode: 'scm-flight',
+    whisperThreads: 2,
+    listenMode: 'vad'
   }
 }

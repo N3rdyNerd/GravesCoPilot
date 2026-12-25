@@ -5,6 +5,7 @@ import { isMarkCancel, isMarkExecute, stripOnMyMark } from '../on-my-mark'
 import { matchWakePrefix, wakeAliases } from '../wake-aliases'
 import { learnedCommandFor } from '../learned-phrases'
 import type { LearnedPhrase } from '../types'
+import { matchBridgeVoice } from '../bridge'
 
 export interface CommandSpec {
   phrases: string[]
@@ -176,6 +177,19 @@ export function parseCommand(
   if (requireKeyphrase && !stripped.matched && !options?.armed) return null
   const rest = stripped.matched ? stripped.rest : spoken
   if (!rest) return { kind: 'companion', phrase: '', companion: 'wake', label: 'Wake', soundEvent: 'wake_summon' }
+
+  const bridge = matchBridgeVoice(rest)
+  if (bridge) {
+    return {
+      kind: 'action',
+      phrase: rest,
+      actionName: bridge.actionName,
+      desired: 'on',
+      label: bridge.label,
+      soundEvent: bridge.soundEvent,
+      bridgeMode: bridge.mode
+    }
+  }
 
   if (/^(quiet|be quiet|silence)$/.test(rest)) {
     return { kind: 'companion', phrase: rest, companion: 'quiet', label: 'Quiet', soundEvent: 'quiet_mode' }

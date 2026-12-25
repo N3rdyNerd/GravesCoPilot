@@ -11,6 +11,18 @@ export type LinkState =
   | 'simulator'
 
 export type TriggerMode = 'keyphrase' | 'ptt' | 'both'
+export type ListenMode = 'vad' | 'ptt'
+export type LayoutMode = 'curated' | 'custom'
+export type WhisperThreadPreset = 1 | 2 | 4
+export type BridgeModeId =
+  | 'nav'
+  | 'scm-flight'
+  | 'scm-combat'
+  | 'mining'
+  | 'salvage'
+  | 'cargo'
+  | 'on-foot'
+  | 'fps-combat'
 export type Verbosity = 'full' | 'critical' | 'muted'
 export type ThemeId = 'graves' | 'holographic' | 'industrial' | 'obsidian'
 export type VoicePhase = 'idle' | 'listening' | 'triggered' | 'speaking' | 'error' | 'starting' | 'armed' | 'summoned'
@@ -262,6 +274,10 @@ export interface AppConfig {
   reflex: ReflexSettings
   micDeviceId: string
   vadThreshold: number
+  layoutMode: LayoutMode
+  bridgeMode: BridgeModeId
+  whisperThreads: WhisperThreadPreset
+  listenMode: ListenMode
 }
 
 export interface ItineraryStop {
@@ -309,6 +325,7 @@ export interface ParsedCommand {
   power?: import('./power').PowerIntent
   companion?: 'quiet' | 'chatter_resume' | 'wake'
   armedCommand?: ParsedCommand
+  bridgeMode?: BridgeModeId
 }
 
 export type StatusQuery =

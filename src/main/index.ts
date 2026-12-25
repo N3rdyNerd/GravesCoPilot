@@ -45,6 +45,7 @@ let speechArmed = false
 const commandDedupe = new CommandDedupe()
 let cockpitLoads = 0
 let whisperListening = false
+const pttBound = new WeakSet<BrowserWindow>()
 
 function recordLog(kind: EventLogEntry['kind'], message: string): void {
   eventLog = pushLog(eventLog, { at: Date.now(), kind, message })
@@ -152,20 +153,48 @@ function registerHotkeys(): void {
   globalShortcut.register(config.overlayHotkey, () => {
     setOverlayVisible(!overlay?.isVisible())
   })
-  globalShortcut.register(config.pttHotkey, () => {
-    pttDown = true
-    broadcast('voice:ptt', true)
-    setTimeout(() => {
-      pttDown = false
-      broadcast('voice:ptt', false)
-    }, 4000)
+  globalShortcut.register(config.pttHotkey, () => setPtt(true))
+  bindPttKeys(cockpit)
+  bindPttKeys(overlay)
+}
+
+function setPtt(down: boolean): void {
+  if (pttDown === down) return
+  pttDown = down
+  broadcast('voice:ptt', down)
+  if (store.get().listenMode === 'ptt') broadcast('voice:whisper-listen', down && whisper.status.ready)
+}
+
+function bindPttKeys(win: BrowserWindow | null): void {
+  if (!win || pttBound.has(win)) return
+  pttBound.add(win)
+  win.webContents.on('before-input-event', (event, input) => {
+    const hotkey = store.get().pttHotkey
+    if (!matchesHotkey(hotkey, input)) return
+    if (input.type === 'keyDown') setPtt(true)
+    if (input.type === 'keyUp') setPtt(false)
+    event.preventDefault()
   })
+}
+
+function matchesHotkey(hotkey: string, input: { key: string; code: string; control: boolean; shift: boolean; alt: boolean }): boolean {
+  const parts = hotkey.split('+').map((part) => part.trim().toLowerCase())
+  const key = parts[parts.length - 1]
+  if (parts.includes('control') !== input.control) return false
+  if (parts.includes('shift') !== input.shift) return false
+  if (parts.includes('alt') !== input.alt && key !== 'alt' && key !== 'right alt') return false
+  const pressed = input.key.toLowerCase()
+  const code = input.code.toLowerCase()
+  if (key === 'right alt') return code === 'altright' || pressed === 'alt'
+  if (key === 'scrolllock') return code === 'scrolllock' || pressed === 'scrolllock'
+  if (key === 'pause') return code === 'pause' || pressed === 'pause'
+  return pressed === key || code === key || code === `key${key}` || code === `f${key.replace('f', '')}`
 }
 
 function handleHeard(text: string): void {
   const config = store.get()
   const source = pttDown ? 'ptt' : 'speech'
-  if (!pttDown && config.triggerMode === 'ptt') return
+  if (!pttDown && (config.triggerMode === 'ptt' || config.listenMode === 'ptt')) return
   if (!commandDedupe.accept(text)) {
     recordLog('parser', `${text} → ignored duplicate utterance`)
     return
@@ -180,6 +209,7 @@ function startSpeech(force = false): void {
   const config = store.get()
   const engine = resolveSpeechEngine(config.speechEngine, whisper.status.ready)
   if (config.speechEngine === 'whisper' && !whisper.status.ready) {
+    whisper.setThreads(config.whisperThreads ?? 2)
     void whisper.ensure((status) => broadcast('whisper:status', status)).then((status) => {
       broadcast('whisper:status', status)
       if (status.ready) startSpeech(true)
@@ -190,7 +220,7 @@ function startSpeech(force = false): void {
   if (engine === 'whisper') {
     speech.stop()
     whisperListening = true
-    broadcast('voice:whisper-listen', true)
+    broadcast('voice:whisper-listen', config.listenMode !== 'ptt' || pttDown)
     broadcast('voice:speech', { state: 'listening', message: 'Listening with local Whisper.' })
     broadcast('voice:phase', (speechArmed ? 'armed' : 'listening') satisfies VoicePhase)
     recordLog('mic', 'listening: Local Whisper')
@@ -242,7 +272,11 @@ function bindIpc(): void {
     telemetry.applyConfig(next)
     broadcast('config:state', next)
     registerHotkeys()
-    if (typeof patch.keyphrase === 'string' || typeof patch.triggerMode === 'string' || typeof patch.speechEngine === 'string') startSpeech(true)
+    if (typeof patch.keyphrase === 'string' || typeof patch.triggerMode === 'string' || typeof patch.speechEngine === 'string' || typeof patch.listenMode === 'string') startSpeech(true)
+    if (patch.whisperThreads === 1 || patch.whisperThreads === 2 || patch.whisperThreads === 4) {
+      whisper.setThreads(patch.whisperThreads)
+      void whisper.ensure((status) => broadcast('whisper:status', status))
+    }
     if (typeof patch.overlayLocked === 'boolean') applyOverlayLock(patch.overlayLocked)
     if (typeof patch.overlayVisible === 'boolean') setOverlayVisible(patch.overlayVisible)
     return next

@@ -20,6 +20,14 @@ export class WhisperEngine {
     return join(app.getPath('userData'), 'models')
   }
 
+  private threads: 1 | 2 | 4 = 2
+
+  setThreads(threads: 1 | 2 | 4): void {
+    if (this.threads === threads) return
+    this.threads = threads
+    this.status = { ...this.status, ready: false, message: 'Whisper thread preset changed.' }
+  }
+
   async ensure(onProgress?: (status: WhisperStatus) => void): Promise<WhisperStatus> {
     this.onProgress = onProgress ?? this.onProgress
     if (this.status.ready) return this.status
@@ -75,7 +83,7 @@ export class WhisperEngine {
     this.nextId += 1
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
-      child.postMessage({ id, type, modelDir: this.modelDir(), ...payload })
+      child.postMessage({ id, type, modelDir: this.modelDir(), threads: this.threads, ...payload })
     })
   }
 }

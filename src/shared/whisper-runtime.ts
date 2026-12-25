@@ -7,25 +7,26 @@ export interface WhisperStatus {
   message: string
 }
 
-export function whisperThreadCount(cpuCount = os.cpus().length): number {
-  return Math.min(4, Math.max(2, Math.floor(cpuCount / 8)))
+export function whisperThreadCount(preset: 1 | 2 | 4 = 2): 1 | 2 | 4 {
+  return preset === 1 || preset === 4 ? preset : 2
 }
 
-export function whisperSessionOptions(cpuCount = os.cpus().length): {
+export function whisperSessionOptions(preset: 1 | 2 | 4 = 2): {
   intraOpNumThreads: number
   interOpNumThreads: number
   executionMode: 'sequential'
 } {
   return {
-    intraOpNumThreads: whisperThreadCount(cpuCount),
+    intraOpNumThreads: whisperThreadCount(preset),
     interOpNumThreads: 1,
     executionMode: 'sequential'
   }
 }
 
-export function applyWhisperWorkerLimits(): void {
-  process.env.OMP_NUM_THREADS = '2'
-  process.env.ORT_NUM_THREADS = '2'
+export function applyWhisperWorkerLimits(preset: 1 | 2 | 4 = 2): void {
+  const threads = String(whisperThreadCount(preset))
+  process.env.OMP_NUM_THREADS = threads
+  process.env.ORT_NUM_THREADS = threads
   try {
     os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL)
   } catch {

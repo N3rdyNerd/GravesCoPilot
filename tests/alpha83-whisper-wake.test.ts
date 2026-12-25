@@ -5,10 +5,10 @@ import { whisperSessionOptions, whisperThreadCount } from '../src/shared/whisper
 
 describe('alpha.8.3 Whisper worker and Nettie wake aliases', () => {
   it('caps ONNX Runtime threads for the Whisper worker', () => {
-    expect(whisperThreadCount(32)).toBe(4)
-    expect(whisperThreadCount(4)).toBe(2)
-    expect(whisperSessionOptions(32)).toEqual({
-      intraOpNumThreads: 4,
+    expect(whisperThreadCount(4)).toBe(4)
+    expect(whisperThreadCount(2)).toBe(2)
+    expect(whisperSessionOptions(2)).toEqual({
+      intraOpNumThreads: 2,
       interOpNumThreads: 1,
       executionMode: 'sequential'
     })
@@ -20,6 +20,6 @@ describe('alpha.8.3 Whisper worker and Nettie wake aliases', () => {
     const gear = parseCommand('Nettie Landing Gear Down.', 'Netty', true)
     expect(gear?.label).toBe('Landing gear down')
     const combat = parseCommand('Nettie, combat mode.', 'Netty', true)
-    expect(combat?.label).toBe('Master mode SCM')
+    expect(combat?.bridgeMode).toBe('scm-combat')
   })
 })

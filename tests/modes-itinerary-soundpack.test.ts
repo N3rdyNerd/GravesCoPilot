@@ -20,7 +20,7 @@ describe('mode switching', () => {
   it('parses combat, nav, mining, and quantum voice commands', () => {
     expect(parseCommand('combat mode', 'Computer', false)).toMatchObject({ actionName: 'v_master_mode_set_scm' })
     expect(parseCommand('nav mode', 'Computer', false)).toMatchObject({ actionName: 'v_master_mode_set_nav' })
-    expect(parseCommand('mining mode', 'Computer', false)).toMatchObject({ label: 'Mining mode' })
+    expect(parseCommand('mining mode', 'Computer', false)).toMatchObject({ bridgeMode: 'mining' })
     expect(parseCommand('quantum mode', 'Computer', false)).toMatchObject({ label: 'Quantum mode' })
   })
 

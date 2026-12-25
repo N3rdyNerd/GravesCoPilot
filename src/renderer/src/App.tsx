@@ -31,14 +31,16 @@ import { shouldSpeakTts } from '../../shared/audio-policy'
 import { applyAppearance } from './theme'
 import { APP_EXPANSION, APP_NAME, APP_ORG } from '../../shared/branding'
 import { usePrefersReducedMotion } from './hooks'
-import { actionForMode, deriveMode, headerModeActive, modeLabel } from '../../shared/modes'
+import { deriveMode } from '../../shared/modes'
 import { arriveIfMatched, courseMismatch, sampleItinerary } from '../../shared/itinerary'
 import { playEvent, soundEventForCallout, speakLine } from './audio'
 import { voicePriorityFor } from '../../shared/audio-channel'
 import { WhisperMic } from './whisper-mic'
 import { reflexModeLabel } from '../../shared/reflex'
 import { COMMAND_CATALOG } from '../../shared/copilot/commands'
-import type { LearnedPhrase, ReflexSettings, SpeechEngineId } from '../../shared/types'
+import type { BridgeModeId, LayoutMode, LearnedPhrase, ListenMode, ReflexSettings, SpeechEngineId, WhisperThreadPreset } from '../../shared/types'
+import { BRIDGE_MODES, deriveBridgeMode } from '../../shared/bridge'
+import { CuratedBridge } from './bridge/CuratedBridge'
 import type { UpdaterStatus } from '../../shared/updater'
 
 const Grid = WidthProvider(GridLayout)
@@ -70,6 +72,7 @@ export function App() {
   const [micDevices, setMicDevices] = useState<MediaDeviceInfo[]>([])
   const [whisperTest, setWhisperTest] = useState('')
   const [updaterStatus, setUpdaterStatus] = useState<UpdaterStatus | null>(null)
+  const [pttHeld, setPttHeld] = useState(false)
 
   useEffect(() => {
     void window.graves.getConfig().then((next) => {
@@ -146,7 +149,8 @@ export function App() {
       window.graves.onWhisperListen((listening) => {
         void syncWhisperMic(listening, whisperMic.current, () => window.graves.getConfig(), setMicLevel)
       }),
-      window.graves.onUpdaterStatus(setUpdaterStatus)
+      window.graves.onUpdaterStatus(setUpdaterStatus),
+      window.graves.onPtt(setPttHeld)
     ]
     const loadVoices = () => setVoices(window.speechSynthesis.getVoices())
     loadVoices()
@@ -279,17 +283,34 @@ export function App() {
           </div>
         </div>
         <span className={`reflex-pill reflex-${config.reflex?.mode ?? 'off'}`}>{reflexModeLabel(config.reflex?.mode ?? 'off')}</span>
-        <div className="mode-bar">
-          {(['nav', 'scm', 'stealth', 'mining', 'salvage', 'scanning', 'quantum'] as const).map((entry) => (
+        <div className="mode-bar bridge-modes">
+          <span>Ship</span>
+          {BRIDGE_MODES.filter((entry) => entry.group === 'ship').map((entry) => (
             <button
-              key={entry}
-              className={headerModeActive(entry, state, config.manualMode, config.autoSwitchMode) ? 'on' : ''}
-              onClick={() => void switchMode(entry, config, save)}
+              key={entry.id}
+              className={activeBridgeMode(config, state) === entry.id ? 'on' : ''}
+              onClick={() => void save({ bridgeMode: entry.id, autoSwitchMode: false, layoutMode: config.layoutMode ?? 'curated' })}
             >
-              {modeLabel(entry)}
+              {entry.label}
+            </button>
+          ))}
+          <span>Ground</span>
+          {BRIDGE_MODES.filter((entry) => entry.group === 'ground').map((entry) => (
+            <button
+              key={entry.id}
+              className={activeBridgeMode(config, state) === entry.id ? 'on' : ''}
+              onClick={() => void save({ bridgeMode: entry.id, autoSwitchMode: false })}
+            >
+              {entry.label}
             </button>
           ))}
         </div>
+        <button
+          className={(config.layoutMode ?? 'curated') === 'curated' ? 'on' : ''}
+          onClick={() => void save({ layoutMode: (config.layoutMode ?? 'curated') === 'curated' ? 'custom' : 'curated' })}
+        >
+          {(config.layoutMode ?? 'curated') === 'curated' ? 'Curated Bridge' : 'Custom Grid'}
+        </button>
         <nav>
           <label className="theme-switch">
             Theme
@@ -371,6 +392,18 @@ export function App() {
                 </button>
               ))}
           </div>
+          {(config.layoutMode ?? 'curated') === 'curated' ? (
+            <CuratedBridge
+              mode={activeBridgeMode(config, state)}
+              voicePhase={mark.armed ? 'armed' : voicePhase}
+              keyphrase={config.keyphrase}
+              markArmed={mark.armed}
+              markLabel={mark.label}
+              markRemainingMs={mark.remainingMs}
+              reflexMode={config.reflex?.mode ?? 'off'}
+              renderPanel={(panelId) => renderBridgePanel(panelId, state, actions, reducedMotion, config, save, eventLog)}
+            />
+          ) : (
           <div className="cockpit-stage">
           <Grid
             key={`${context}-${mode}`}
@@ -410,6 +443,7 @@ export function App() {
             ))}
           </Grid>
           </div>
+          )}
         </>
       )}
 
@@ -618,6 +652,15 @@ export function App() {
             <button onClick={() => void window.graves.installUpdate()}>Restart & Update</button>
           )}
 
+          <h2>Bridge Layout</h2>
+          <label>
+            Layout mode
+            <select value={config.layoutMode ?? 'curated'} onChange={(event) => void save({ layoutMode: event.target.value as LayoutMode })}>
+              <option value="curated">Curated Bridge</option>
+              <option value="custom">Custom Grid</option>
+            </select>
+          </label>
+
           <h2>Appearance</h2>
           <label>
             Theme
@@ -654,6 +697,26 @@ export function App() {
           <button onClick={() => void window.graves.reconnect()}>Reconnect</button>
 
           <h2>Speech Engine</h2>
+          <label>
+            Listening Mode
+            <select value={config.listenMode ?? 'vad'} onChange={(event) => void save({ listenMode: event.target.value as ListenMode })}>
+              <option value="vad">Open Mic (VAD)</option>
+              <option value="ptt">Push-to-Talk</option>
+            </select>
+          </label>
+          <label>
+            Push-to-talk key
+            <input value={config.pttHotkey} onChange={(event) => void save({ pttHotkey: event.target.value })} />
+          </label>
+          <p className="help">Hold the PTT key to talk. Supports F13–F24, ScrollLock, Pause, and Right Alt. {pttHeld ? 'PTT is down.' : 'PTT is up.'}</p>
+          <label>
+            Local Whisper CPU Threads
+            <select value={config.whisperThreads ?? 2} onChange={(event) => void save({ whisperThreads: Number(event.target.value) as WhisperThreadPreset })}>
+              <option value={1}>Eco (1 thread)</option>
+              <option value={2}>Balanced (2 threads)</option>
+              <option value={4}>Fast (4 threads)</option>
+            </select>
+          </label>
           <label>
             Speech Engine
             <select value={config.speechEngine ?? 'whisper'} onChange={(event) => void save({ speechEngine: event.target.value as SpeechEngineId })}>
@@ -968,6 +1031,37 @@ function LearnedPhraseAdder({ onAdd }: { onAdd: (heard: string, command: string)
   )
 }
 
+function activeBridgeMode(config: AppConfig, state: CopilotState | null): BridgeModeId {
+  if (config.autoSwitchMode) return deriveBridgeMode(state)
+  return config.bridgeMode ?? 'scm-flight'
+}
+
+function renderBridgePanel(
+  id: string,
+  state: CopilotState | null,
+  actions: TriggerableAction[],
+  reducedMotion: boolean,
+  config: AppConfig,
+  save: (patch: Partial<AppConfig>) => Promise<void>,
+  eventLog: EventLogEntry[]
+) {
+  if (id === 'voice-feed') {
+    return <div className="bridge-feed">{(eventLog.slice(0, 6).length ? eventLog.slice(0, 6) : [{ at: Date.now(), kind: 'mic' as const, message: 'No voice events yet.' }]).map((entry, index) => <div key={`${entry.at}-${index}`}>{entry.message}</div>)}</div>
+  }
+  if (id === 'location') return <p>{state?.vitals?.location ?? 'Location is not in the current telemetry frame.'}</p>
+  if (id === 'comms') return <p>ATC and helmet comms are not published on the telemetry stream. Use the ship radio in-game.</p>
+  if (id === 'docking') return <p>{state?.flight?.landed ? 'Landed.' : 'Docking state is inferred from landing gear and altitude only.'} Gear {state?.flight?.gear ?? 'unread'}.</p>
+  if (id === 'mining') return <p>Mining laser charge and fracture are not in the Alpha 5 telemetry stream. Operator mode: {state?.operatorMode ?? 'unknown'}.</p>
+  if (id === 'salvage') return <p>Salvage scraper telemetry is not in the Alpha 5 stream. Operator mode: {state?.operatorMode ?? 'unknown'}.</p>
+  if (id === 'cargo') return <p>Cargo SCU is not published by Game Telemetry. Track the haul on the contract and itinerary panels.</p>
+  if (id === 'scanner') return <p>Scanner composition is not in the telemetry stream.</p>
+  if (id === 'threat') return <p>{state?.annunciators.some((light) => light.id === 'misl' && light.severity === 'warning') ? 'Missile lock warning.' : 'No missile lock on the annunciator panel.'}</p>
+  if (id === 'reflex') return <p>{reflexModeLabel(config.reflex?.mode ?? 'off')}. Medpen reflex is {config.reflex?.healthCritical.enabled ? 'armed' : 'off'}.</p>
+  if (id === 'oxygen') return <p>Oxygen {state?.vitals?.oxygen.ratio !== null && state?.vitals?.oxygen.ratio !== undefined ? `${Math.round(state.vitals.oxygen.ratio * 100)}%` : 'unread'}.</p>
+  if (id === 'loadout') return <p>Inventory is not published by Game Telemetry.</p>
+  return renderModule(id, state, actions, reducedMotion, config, save)
+}
+
 function renderModule(
   id: string,
   state: CopilotState | null,
@@ -1007,22 +1101,6 @@ function renderModule(
     default:
       return null
   }
-}
-
-async function switchMode(mode: string, _config: AppConfig, save: (patch: Partial<AppConfig>) => Promise<void>): Promise<void> {
-  await save({ manualMode: mode })
-  const operator =
-    mode === 'mining' ? 'MINING' :
-    mode === 'salvage' ? 'SALVAGE' :
-    mode === 'scanning' ? 'SCANNING' :
-    mode === 'quantum' ? 'QUANTUM_NAVIGATION' :
-    null
-  if (operator) {
-    await window.graves.switchOperatorMode(operator)
-    return
-  }
-  const action = actionForMode(mode)
-  if (action) await window.graves.trigger(action)
 }
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {

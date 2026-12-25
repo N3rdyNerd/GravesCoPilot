@@ -191,6 +191,11 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.9
+
+- The cockpit opens on a Curated Bridge: a sculpted radial layout around the Netty orb, with eight modes for NAV, SCM Flight, SCM Combat, Mining, Salvage, Cargo, On-Foot, and FPS Combat. Custom Grid stays available for manual panel layout.
+- Voice commands switch those bridge modes, casual lead-ins such as “Okay” and “Hey” are ignored before the wake word, Whisper can run Eco, Balanced, or Fast thread presets, and Push-to-Talk can keep the mic closed until the bound key is held.
+
 ### 0.1.0-alpha.8.3
 
 - Local Whisper now runs in a background process with a capped thread count, so transcription no longer spikes every CPU core or hitches the Windows cursor.

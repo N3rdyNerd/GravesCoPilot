@@ -211,10 +211,20 @@ export class TelemetryService extends EventEmitter {
       return { spoken: 'Yes?', message: 'Netty summoned.', soundEvent: 'wake_summon' }
     }
 
+    if (effective.bridgeMode) {
+      this.config = { ...this.config, bridgeMode: effective.bridgeMode, autoSwitchMode: false }
+      this.emit('config-patch', { bridgeMode: effective.bridgeMode, autoSwitchMode: false })
+    }
     return this.executeParsed(effective)
   }
 
   private async executeParsed(effective: ParsedCommand): Promise<{ spoken?: string; message: string; soundEvent?: string }> {
+    if (effective.bridgeMode && !effective.actionName) {
+      const spoken = `${effective.label ?? 'Bridge'} ready.`
+      this.emit('speak', { text: spoken, soundEvent: effective.soundEvent ?? 'ack_generic' })
+      return { spoken, message: spoken, soundEvent: effective.soundEvent ?? 'ack_generic' }
+    }
+
     if (effective.kind === 'query' && effective.query) {
       const spoken =
         effective.query === 'itinerary'
