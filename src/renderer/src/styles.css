@@ -165,7 +165,7 @@ h1, h2 { margin: 0; }
 .hint { background: color-mix(in srgb, var(--amber) 16%, var(--bg)); color: var(--amber); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); }
 .cockpit-stage { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; }
-.cockpit-stage .canvas { height: 100%; }
+.cockpit-stage .canvas, .cockpit-stage .curated-bridge { height: 100%; width: 100%; flex: 1; }
 .module.netty-bay .module-body {
   display: flex;
   align-items: center;
@@ -517,14 +517,18 @@ html:has(body.overlay-body),
 .hud-shields { margin-top: 8px; display: grid; gap: 4px; }
 .hud-shields div { display: grid; grid-template-columns: 52px 1fr; gap: 6px; align-items: center; }
 
+.bridge-modes { padding: 8px 16px; align-items: center; }
+.topbar-nav { padding-top: 0; }
 .curated-bridge {
   position: relative;
-  height: calc(100vh - 168px);
-  min-height: 620px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  height: auto;
   margin: 8px;
   display: grid;
   grid-template-columns: 1.05fr 0.9fr 1.15fr 0.9fr 1.05fr;
-  grid-template-rows: 1.15fr 1fr 1fr 1fr 0.95fr;
+  grid-template-rows: 1.35fr 1fr 1fr 1fr 0.9fr;
   gap: 8px;
 }
 .bridge-wedge {
@@ -554,9 +558,9 @@ html:has(body.overlay-body),
 .bridge-hub {
   position: absolute;
   left: 50%;
-  top: 48%;
-  width: min(22vw, 240px);
-  height: min(22vw, 240px);
+  top: 54%;
+  width: min(18vw, 200px);
+  height: min(18vw, 200px);
   transform: translate(-50%, -50%);
   border: 2px solid var(--cyan);
   border-radius: 50%;

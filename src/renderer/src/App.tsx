@@ -271,7 +271,9 @@ export function App() {
           <p className="eyebrow" title={APP_EXPANSION}>{APP_ORG} · {APP_EXPANSION}</p>
           <h1>{APP_NAME}</h1>
         </div>
-        <VoiceOrb phase={mark.armed ? 'armed' : voicePhase} compact keyphrase={config.keyphrase} markLabel={mark.label} markRemainingMs={mark.remainingMs} />
+        {(config.layoutMode ?? 'curated') !== 'curated' && (
+          <VoiceOrb phase={mark.armed ? 'armed' : voicePhase} compact keyphrase={config.keyphrase} markLabel={mark.label} markRemainingMs={mark.remainingMs} />
+        )}
         <div className={`link ${status?.link ?? 'disconnected'}`}>
           <i />
           <div>
@@ -283,7 +285,8 @@ export function App() {
           </div>
         </div>
         <span className={`reflex-pill reflex-${config.reflex?.mode ?? 'off'}`}>{reflexModeLabel(config.reflex?.mode ?? 'off')}</span>
-        <div className="mode-bar bridge-modes">
+      </header>
+      <div className="mode-bar bridge-modes">
           <span>Ship</span>
           {BRIDGE_MODES.filter((entry) => entry.group === 'ship').map((entry) => (
             <button
@@ -304,13 +307,14 @@ export function App() {
               {entry.label}
             </button>
           ))}
-        </div>
-        <button
-          className={(config.layoutMode ?? 'curated') === 'curated' ? 'on' : ''}
-          onClick={() => void save({ layoutMode: (config.layoutMode ?? 'curated') === 'curated' ? 'custom' : 'curated' })}
-        >
-          {(config.layoutMode ?? 'curated') === 'curated' ? 'Curated Bridge' : 'Custom Grid'}
-        </button>
+          <button
+            className={(config.layoutMode ?? 'curated') === 'curated' ? 'on' : ''}
+            onClick={() => void save({ layoutMode: (config.layoutMode ?? 'curated') === 'curated' ? 'custom' : 'curated' })}
+          >
+            {(config.layoutMode ?? 'curated') === 'curated' ? 'Curated Bridge' : 'Custom Grid'}
+          </button>
+      </div>
+      <header className="topbar topbar-nav">
         <nav>
           <label className="theme-switch">
             Theme
@@ -333,7 +337,7 @@ export function App() {
 
       {panel === 'cockpit' && (
         <>
-          <div className="toolbar">
+          {(config.layoutMode ?? 'curated') === 'custom' && <div className="toolbar">
             <span>
               Layout: <b>{context}</b>
               {config.autoSwitchMode ? ' (auto mode)' : config.pinLayout ? ' (pinned)' : ' (auto)'}
@@ -391,8 +395,9 @@ export function App() {
                   Add {mod.title}
                 </button>
               ))}
-          </div>
+          </div>}
           {(config.layoutMode ?? 'curated') === 'curated' ? (
+            <div className="cockpit-stage">
             <CuratedBridge
               mode={activeBridgeMode(config, state)}
               voicePhase={mark.armed ? 'armed' : voicePhase}
@@ -403,6 +408,7 @@ export function App() {
               reflexMode={config.reflex?.mode ?? 'off'}
               renderPanel={(panelId) => renderBridgePanel(panelId, state, actions, reducedMotion, config, save, eventLog)}
             />
+            </div>
           ) : (
           <div className="cockpit-stage">
           <Grid
