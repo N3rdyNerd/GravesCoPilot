@@ -5,6 +5,21 @@ import { VoiceOrb } from '../components/VoiceOrb'
 import { reflexModeLabel } from '../../../shared/reflex'
 import type { ReflexMode } from '../../../shared/types'
 
+const BEZEL: Record<BridgeSlot, string> = {
+  topLeft: '0,0 100,0 92,100 0,86',
+  topCenter: '6,0 94,0 100,100 0,100',
+  topRight: '0,0 100,0 100,86 8,100',
+  bottom: '5,0 95,0 100,100 0,100',
+  left1: '0,0 100,0 94,100 0,100',
+  left2: '0,0 92,0 100,100 0,100',
+  left3: '0,0 92,0 100,100 0,100',
+  left4: '0,0 100,0 94,100 0,100',
+  right1: '0,0 100,0 100,100 6,100',
+  right2: '8,0 100,0 100,100 0,100',
+  right3: '8,0 100,0 100,100 0,100',
+  right4: '0,0 100,0 100,100 6,100'
+}
+
 export function CuratedBridge({
   mode,
   voicePhase,
@@ -33,6 +48,7 @@ export function CuratedBridge({
         </BridgeWedge>
       ))}
       <div className="bridge-hub">
+        <i className="bridge-hub-ring" />
         <VoiceOrb
           phase={markArmed ? 'armed' : voicePhase}
           keyphrase={keyphrase}
@@ -50,8 +66,13 @@ export function CuratedBridge({
 function BridgeWedge({ slot, title, children }: { slot: BridgeSlot; title: string; children: ReactNode }) {
   return (
     <section className={`bridge-wedge slot-${slot}`}>
-      <header>{title}</header>
-      <div className="bridge-wedge-body">{children}</div>
+      <svg className="bridge-bezel" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points={BEZEL[slot]} vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className="bridge-wedge-face">
+        <header>{title}</header>
+        <div className="bridge-wedge-body">{children}</div>
+      </div>
     </section>
   )
 }

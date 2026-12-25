@@ -191,6 +191,11 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.9.1
+
+- Curated Bridge wedges keep their titles, labels, and buttons inside the angled edges, and every sculpted panel now has a glowing bezel on all four sides.
+- The left and right wing stacks hug the Netty orb symmetrically, and scrollbars use the active theme instead of the bright Windows default.
+
 ### 0.1.0-alpha.9
 
 - The cockpit opens on a Curated Bridge: a sculpted radial layout around the Netty orb, with eight modes for NAV, SCM Flight, SCM Combat, Mining, Salvage, Cargo, On-Foot, and FPS Combat. Custom Grid stays available for manual panel layout.
