@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { app } from 'electron'
-import { WHISPER_PROMPT, whisperModelName } from '../shared/speech-engine'
+import { WHISPER_PROMPT, whisperModelName, whisperTranscribeOptions } from '../shared/speech-engine'
 import { resampleMono } from '../shared/vad'
 
 export interface WhisperStatus {
@@ -45,11 +45,7 @@ export class WhisperEngine {
     const promptIds =
       this.transcriber.processor?.get_prompt_ids?.(WHISPER_PROMPT) ??
       this.transcriber.tokenizer?.get_prompt_ids?.(WHISPER_PROMPT)
-    const output = await this.transcriber(audio, {
-      language: 'english',
-      task: 'transcribe',
-      ...(promptIds ? { prompt_ids: promptIds } : {})
-    })
+    const output = await this.transcriber(audio, whisperTranscribeOptions(whisperModelName(), promptIds))
     const text = Array.isArray(output) ? output[0]?.text : output.text
     return (text ?? '').trim()
   }

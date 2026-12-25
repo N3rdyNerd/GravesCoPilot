@@ -191,6 +191,10 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.8.2
+
+- Local Whisper no longer sends `task` or `language` to the English-only `whisper-tiny.en` model, so Test Whisper and live listening can transcribe instead of failing immediately.
+
 ### 0.1.0-alpha.8.1
 
 - Local Whisper now opens the microphone after the cockpit is ready, resumes a suspended audio context, and keeps the capture node alive through a muted output so speech is actually recorded.

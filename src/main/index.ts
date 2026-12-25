@@ -27,6 +27,7 @@ import { CommandDedupe } from '../shared/command-dedupe'
 import { WhisperEngine } from './whisper'
 import { resolveSpeechEngine } from '../shared/speech-engine'
 import { formatWhisperCapture, formatWhisperEmpty, formatWhisperError, measure } from '../shared/vad'
+import { pcmFromIpc } from '../shared/speech-engine'
 
 let cockpit: BrowserWindow | null = null
 let overlay: BrowserWindow | null = null
@@ -338,7 +339,7 @@ function bindIpc(): void {
   })
   ipcMain.handle('whisper:listen', () => whisperListening)
   ipcMain.handle('whisper:transcribe', async (_event, payload: { samples: Float32Array | number[]; sampleRate: number; peak?: number }) => {
-    const samples = toFloat32(payload.samples)
+    const samples = pcmFromIpc(payload.samples)
     const peak = typeof payload.peak === 'number' ? payload.peak : measure(samples).peak
     const seconds = payload.sampleRate > 0 ? samples.length / payload.sampleRate : 0
     recordLog('mic', formatWhisperCapture(seconds, peak))
@@ -416,14 +417,6 @@ app.on('will-quit', () => {
   broadcast('voice:whisper-listen', false)
   telemetry.stop()
 })
-
-function toFloat32(samples: Float32Array | number[] | ArrayBufferView): Float32Array {
-  if (samples instanceof Float32Array) return samples
-  if (ArrayBuffer.isView(samples)) {
-    return new Float32Array(samples.buffer, samples.byteOffset, Math.floor(samples.byteLength / 4))
-  }
-  return Float32Array.from(samples)
-}
 
 function syncSpeechArmed(): void {
   const armed = telemetry.markState().armed
