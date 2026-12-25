@@ -33,7 +33,8 @@ import { APP_EXPANSION, APP_NAME, APP_ORG } from '../../shared/branding'
 import { usePrefersReducedMotion } from './hooks'
 import { actionForMode, deriveMode, headerModeActive, modeLabel } from '../../shared/modes'
 import { arriveIfMatched, courseMismatch, sampleItinerary } from '../../shared/itinerary'
-import { playChirp, playEvent, soundEventForCallout } from './audio'
+import { playEvent, soundEventForCallout, speakLine } from './audio'
+import { voicePriorityFor } from '../../shared/audio-channel'
 
 const Grid = WidthProvider(GridLayout)
 
@@ -83,11 +84,12 @@ export function App() {
         void window.graves.getConfig().then(async (latest) => {
           const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
           window.speechSynthesis.cancel()
-          const played = await playEvent(soundEvent, latest, matches)
-          if (played.played) void window.graves.addEventLog('audio', `${soundEvent} clip ${played.clip}`)
+          const played = await playEvent(soundEvent, latest, matches, voicePriorityFor(soundEvent))
+          if (played.dropped) void window.graves.addEventLog('audio', `${soundEvent} dropped: Netty already speaking`)
+          else if (played.played) void window.graves.addEventLog('audio', `${soundEvent} clip ${played.clip}`)
           else if (shouldSpeakTts(played.played, latest)) {
             void window.graves.addEventLog('audio', `${soundEvent} TTS "${text}"`)
-            await speak(text, latest)
+            await speakLine(text, latest, voicePriorityFor(soundEvent))
           } else void window.graves.addEventLog('audio', `${soundEvent} skipped: no clip & TTS fallback off`)
           setVoicePhase(await idlePhase(latest.triggerMode))
         })
@@ -98,11 +100,12 @@ export function App() {
           const matches = latest.soundPackPath ? (await window.graves.scanSoundPack()).matches : {}
           window.speechSynthesis.cancel()
           const slot = soundEventForCallout(event.id)
-          const played = await playEvent(slot, latest, matches)
-          if (played.played) void window.graves.addEventLog('audio', `${event.id} → ${slot} clip ${played.clip}`)
+          const played = await playEvent(slot, latest, matches, voicePriorityFor(slot, event.critical))
+          if (played.dropped) void window.graves.addEventLog('audio', `${event.id} → ${slot} dropped: Netty already speaking`)
+          else if (played.played) void window.graves.addEventLog('audio', `${event.id} → ${slot} clip ${played.clip}`)
           else if (shouldSpeakTts(played.played, latest)) {
             void window.graves.addEventLog('audio', `${event.id} → ${slot} TTS "${event.text}"`)
-            await speak(event.text, latest)
+            await speakLine(event.text, latest, voicePriorityFor(slot, event.critical))
           } else void window.graves.addEventLog('audio', `${event.id} → ${slot} skipped: no clip & TTS fallback off`)
           setVoicePhase(await idlePhase(latest.triggerMode))
         })
@@ -168,8 +171,9 @@ export function App() {
     if (arrived.announcement && lastArrival.current !== arrived.announcement) {
       lastArrival.current = arrived.announcement
       void window.graves.updateConfig({ itinerary: arrived.itinerary }).then(setConfig)
-      void speak(arrived.announcement, config)
-      void playEvent('itinerary_arrived', config, soundMatches)
+      void playEvent('itinerary_arrived', config, soundMatches).then(async (played) => {
+        if (!played.played && !played.dropped) await speakLine(arrived.announcement!, config)
+      })
       setLog((prev) => [arrived.announcement!, ...prev].slice(0, 12))
     }
     if (courseMismatch(state, config.itinerary)) {
@@ -177,8 +181,11 @@ export function App() {
       setLog((prev) => (prev[0]?.includes('Course mismatch') ? prev : [`Course mismatch: ${state.quantum?.destination}`, ...prev].slice(0, 12)))
       if (lastMismatch.current !== key) {
         lastMismatch.current = key
-        void playEvent('itinerary_mismatch', config, soundMatches)
-        if (config.ttsFallback) void speak(`Course mismatch. Quantum destination is ${state.quantum?.destination}.`, config)
+        void playEvent('itinerary_mismatch', config, soundMatches).then(async (played) => {
+          if (!played.played && !played.dropped && config.ttsFallback) {
+            await speakLine(`Course mismatch. Quantum destination is ${state.quantum?.destination}.`, config)
+          }
+        })
       }
     }
   }, [state?.vitals?.location, state?.quantum?.destination, config?.itinerary.activeIndex])
@@ -322,13 +329,6 @@ export function App() {
               ))}
           </div>
           <div className="cockpit-stage">
-          <VoiceOrb
-            phase={mark.armed ? 'armed' : voicePhase}
-            keyphrase={config.keyphrase}
-            forefront={mark.armed || voicePhase === 'listening' || voicePhase === 'speaking' || voicePhase === 'summoned' || voicePhase === 'triggered'}
-            markLabel={mark.label}
-            markRemainingMs={mark.remainingMs}
-          />
           <Grid
             key={`${context}-${mode}`}
             className={`canvas swap ${reducedMotion ? 'reduced' : ''}`}
@@ -343,14 +343,26 @@ export function App() {
             draggableHandle=".module-title"
           >
             {layout.map((item) => (
-              <div key={item.i} className={`module ${editing ? 'editing' : ''}`}>
+              <div key={item.i} className={`module ${item.i === 'netty-orb' ? 'netty-bay' : ''} ${editing ? 'editing' : ''}`}>
                 <div className="module-title">
                   <span><i className="led" />{MODULE_CATALOG.find((mod) => mod.id === item.i)?.title ?? item.i}</span>
-                  {editing && (
+                  {editing && item.i !== 'netty-orb' && (
                     <button onClick={() => void onLayout(layout.filter((entry) => entry.i !== item.i))}>Remove</button>
                   )}
                 </div>
-                <div className="module-body">{renderModule(item.i, state, actions, reducedMotion, config, save)}</div>
+                <div className="module-body">
+                  {item.i === 'netty-orb' ? (
+                    <VoiceOrb
+                      phase={mark.armed ? 'armed' : voicePhase}
+                      keyphrase={config.keyphrase}
+                      forefront={mark.armed || voicePhase === 'speaking' || voicePhase === 'summoned' || voicePhase === 'triggered'}
+                      markLabel={mark.label}
+                      markRemainingMs={mark.remainingMs}
+                    />
+                  ) : (
+                    renderModule(item.i, state, actions, reducedMotion, config, save)
+                  )}
+                </div>
               </div>
             ))}
           </Grid>
@@ -651,7 +663,7 @@ export function App() {
             Volume {Math.round(config.ttsVolume * 100)}%
             <input type="range" min={0} max={1} step={0.05} value={config.ttsVolume} onChange={(event) => void save({ ttsVolume: Number(event.target.value) })} />
           </label>
-          <button onClick={() => void speak('O.R.B.I.T. CoPilot online. Systems nominal.', config)}>Test Voice</button>
+          <button onClick={() => void speakLine('O.R.B.I.T. CoPilot online. Systems nominal.', config)}>Test Voice</button>
           <p className="help">Mic listener: {speechStatus?.state ?? 'unknown'} — {speechStatus?.message ?? 'No status yet.'}</p>
           <button onClick={() => void window.graves.restartSpeech().then(setSpeechStatus)}>Restart Mic Listener</button>
           <label className="switch">
@@ -803,26 +815,3 @@ async function idlePhase(triggerMode: AppConfig['triggerMode']): Promise<VoicePh
   return triggerMode === 'ptt' ? 'idle' : 'listening'
 }
 
-async function speak(text: string, config: AppConfig | null, onEnd?: () => void): Promise<void> {
-  if (!config || config.verbosity === 'muted') {
-    onEnd?.()
-    return
-  }
-  if (config.commsFilter) await playChirp('open', config.ttsVolume)
-  await new Promise<void>((resolve) => {
-    const utterance = new SpeechSynthesisUtterance(text)
-    const voice = window.speechSynthesis.getVoices().find((entry) => entry.name === config.ttsVoice)
-    if (voice) utterance.voice = voice
-    utterance.rate = config.ttsRate
-    utterance.pitch = config.ttsPitch
-    utterance.volume = config.ttsVolume
-    const finish = () => resolve()
-    utterance.onend = finish
-    utterance.onerror = finish
-    window.speechSynthesis.cancel()
-    window.speechSynthesis.speak(utterance)
-    window.setTimeout(finish, Math.max(2500, text.length * 80))
-  })
-  if (config.commsFilter) await playChirp('close', config.ttsVolume)
-  onEnd?.()
-}

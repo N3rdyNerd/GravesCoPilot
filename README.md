@@ -191,6 +191,13 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.7.1
+
+- Only one Windows speech recognizer runs at a time. Restarting the mic, changing the wake word, or switching On My Mark no longer leaves extra listeners that repeat every phrase.
+- Netty speaks on a single audio channel. A new command or alert stops the current line; chatter waits if she is already talking. Duplicate identical utterances within 1.5 seconds are ignored.
+- When the wake word is Netty, common Windows mishearings such as “at eight” and “that eight” are accepted, and the command grammar lists Netty so dictation is less likely to rewrite the name.
+- The Netty orb now sits in its own NETTY CORE bay. Saved layouts from earlier alphas gain that bay automatically, and the orb only rises out of the bay while speaking, summoned, or armed.
+
 ### 0.1.0-alpha.7
 
 - The app is now O.R.B.I.T. CoPilot. The Windows installer is `ORBIT-CoPilot-Setup.exe` and upgrades the previous GravesCoPilot install.

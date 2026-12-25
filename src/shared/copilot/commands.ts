@@ -2,6 +2,7 @@ import type { CopilotState, ParsedCommand, StatusQuery, TriggerableAction } from
 import type { PowerIntent } from '../power'
 import { stripFillers, tokenScore, tokenizeCommand } from './fuzzy'
 import { isMarkCancel, isMarkExecute, stripOnMyMark } from '../on-my-mark'
+import { matchWakePrefix, wakeAliases } from '../wake-aliases'
 
 export interface CommandSpec {
   phrases: string[]
@@ -103,6 +104,8 @@ export function stripKeyphrase(utterance: string, keyphrase: string): { matched:
   const spoken = normalizeSpeech(utterance)
   const wake = normalizeSpeech(keyphrase)
   if (!wake) return { matched: true, rest: spoken }
+  const phonetic = matchWakePrefix(utterance, keyphrase)
+  if (phonetic.matched) return { matched: true, rest: phonetic.rest }
   if (spoken === wake) return { matched: true, rest: '' }
   if (spoken.startsWith(`${wake} `)) return { matched: true, rest: spoken.slice(wake.length).trim() }
   return { matched: false, rest: spoken }
@@ -217,18 +220,22 @@ export function parseCommand(
 
 export function grammarPhrases(keyphrase: string, armed = false): string[] {
   const wake = keyphrase.trim() || 'Netty'
+  const wakes = [...new Set([wake, ...wakeAliases(wake)])]
   const phrases = new Set<string>()
+  for (const alias of wakes) phrases.add(alias)
   if (armed) {
     for (const phrase of ['mark', 'go', 'execute', 'do it', 'now', 'cancel', 'stand down', 'belay that', 'abort']) {
       phrases.add(phrase)
-      phrases.add(`${wake} ${phrase}`)
+      for (const alias of wakes) phrases.add(`${alias} ${phrase}`)
     }
   }
   for (const spec of COMMAND_CATALOG) {
     for (const phrase of spec.phrases) {
       phrases.add(phrase)
-      phrases.add(`${wake} ${phrase}`)
-      phrases.add(`${wake}, ${phrase}`)
+      for (const alias of wakes) {
+        phrases.add(`${alias} ${phrase}`)
+        phrases.add(`${alias}, ${phrase}`)
+      }
     }
   }
   for (const extra of [
@@ -263,11 +270,11 @@ export function grammarPhrases(keyphrase: string, armed = false): string[] {
     'request landing on my mark'
   ]) {
     phrases.add(extra)
-    phrases.add(`${wake} ${extra}`)
+    for (const alias of wakes) phrases.add(`${alias} ${extra}`)
   }
   for (const spec of COMMAND_CATALOG) {
     phrases.add(`${spec.phrases[0]} on my mark`)
-    phrases.add(`${wake} ${spec.phrases[0]} on my mark`)
+    for (const alias of wakes) phrases.add(`${alias} ${spec.phrases[0]} on my mark`)
   }
   return [...phrases]
 }

@@ -18,7 +18,7 @@ export function VoiceOrb({
   markRemainingMs?: number
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const active = forefront || phase === 'listening' || phase === 'speaking' || phase === 'armed' || phase === 'summoned' || phase === 'triggered'
+  const active = forefront || phase === 'speaking' || phase === 'armed' || phase === 'summoned' || phase === 'triggered'
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -93,7 +93,7 @@ export function VoiceOrb({
 }
 
 function labelFor(phase: VoicePhase, keyphrase?: string, markLabel?: string | null): string {
-  if (phase === 'armed') return `ON MY MARK — SAY MARK / GO${markLabel ? ` · ${markLabel}` : ''}`
+  if (phase === 'armed') return `ARMED — SAY MARK${markLabel ? ` · ${markLabel}` : ''}`
   if (phase === 'speaking') return 'Speaking'
   if (phase === 'summoned' || phase === 'triggered') return 'Netty'
   if (phase === 'starting') return 'Starting mic'

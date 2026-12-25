@@ -166,23 +166,25 @@ h1, h2 { margin: 0; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); }
 .cockpit-stage { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; }
 .cockpit-stage .canvas { height: 100%; }
-.cockpit-stage .voice-orb.centerpiece {
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  transform: translate(-50%, -50%) scale(0.92);
-  z-index: 8;
-  pointer-events: none;
-  transition: transform 280ms ease, opacity 280ms ease, filter 280ms ease;
-  opacity: 0.88;
+.module.netty-bay .module-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }
-.cockpit-stage .voice-orb.centerpiece.forefront {
-  transform: translate(-50%, -50%) scale(1.18);
-  opacity: 1;
-  z-index: 9;
+.module.netty-bay .voice-orb.centerpiece {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  justify-content: center;
+  transition: transform 280ms ease, filter 280ms ease;
+}
+.module.netty-bay .voice-orb.centerpiece.forefront {
+  transform: scale(1.08);
+  z-index: 4;
   filter: drop-shadow(0 0 28px var(--glow));
 }
-.cockpit-stage .voice-orb.centerpiece.armed,
+.module.netty-bay .voice-orb.centerpiece.armed,
 .hud .voice-orb.armed {
   filter: drop-shadow(0 0 22px rgba(255, 107, 74, 0.7));
 }
@@ -463,7 +465,8 @@ h1, h2 { margin: 0; }
 .voice-orb canvas { display: block; }
 .voice-orb.compact canvas { width: 46px; height: 46px; }
 .voice-orb.centerpiece { flex-direction: column; min-width: 0; }
-.voice-orb.centerpiece canvas { width: 280px; height: 280px; }
+.voice-orb.centerpiece canvas { width: min(100%, 220px); height: auto; aspect-ratio: 1; }
+.module.netty-bay .voice-orb span { width: 100%; }
 .voice-orb.settled { opacity: 0.8; }
 .voice-orb.forefront.compact { transform: scale(1.18); }
 .voice-orb span { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; text-align: center; }

@@ -1,11 +1,13 @@
 import type { AppConfig } from '../../shared/types'
 import { eventForCallout, pickClip, type SoundEvent } from '../../shared/soundpack'
 import { nettySlotFor, nettySlotForCallout } from '../../shared/netty-slots'
+import { VoiceChannel, voicePriorityFor, type VoicePriority } from '../../shared/audio-channel'
 
 let context: AudioContext | null = null
 let analyser: AnalyserNode | null = null
 let voiceLevel = 0
 const lastClip = new Map<string, string>()
+const channel = new VoiceChannel()
 
 function audio(): AudioContext {
   context ??= new AudioContext()
@@ -35,6 +37,10 @@ export function getVoiceLevel(): number {
   return voiceLevel
 }
 
+export function isVoicePlaying(): boolean {
+  return channel.isPlaying()
+}
+
 export async function playChirp(kind: 'open' | 'close', volume: number): Promise<void> {
   const ctx = audio()
   const osc = ctx.createOscillator()
@@ -50,7 +56,11 @@ export async function playChirp(kind: 'open' | 'close', volume: number): Promise
   await new Promise((resolve) => window.setTimeout(resolve, 90))
 }
 
-export async function playClip(bytes: ArrayBuffer | Uint8Array, config: AppConfig): Promise<void> {
+export async function playClip(
+  bytes: ArrayBuffer | Uint8Array,
+  config: AppConfig,
+  setStop?: (stop: () => void) => void
+): Promise<void> {
   const ctx = audio()
   const copy = bytes instanceof Uint8Array ? bytes.slice().buffer : bytes.slice(0)
   const buffer = await ctx.decodeAudioData(copy as ArrayBuffer)
@@ -69,6 +79,13 @@ export async function playClip(bytes: ArrayBuffer | Uint8Array, config: AppConfi
     source.connect(gain)
   }
   gain.connect(ensureAnalyser())
+  setStop?.(() => {
+    try {
+      source.stop()
+    } catch {
+      // The clip may already have ended.
+    }
+  })
   source.start()
   await new Promise((resolve) => {
     source.onended = () => resolve(undefined)
@@ -78,36 +95,89 @@ export async function playClip(bytes: ArrayBuffer | Uint8Array, config: AppConfi
 export async function playEvent(
   event: string,
   config: AppConfig,
-  matches: Record<string, string[]>
-): Promise<{ played: boolean; clip: string | null }> {
-  if (config.voiceAttackEnabled && config.voiceAttackCommands[event]) {
-    await window.graves.voiceAttack(config.voiceAttackCommands[event])
-    return { played: true, clip: `voiceattack:${config.voiceAttackCommands[event]}` }
-  }
-  if (config.soundPackEnabled && config.soundPackPath) {
-    const override = config.soundPackOverrides[event]
-    const paths = override ? [override] : matches[event] ?? []
-    const chosen = pickClip(paths, lastClip.get(event) ?? null)
-    if (chosen) {
-      lastClip.set(event, chosen)
-      window.speechSynthesis.cancel()
-      const bytes = await window.graves.readSoundClip(chosen)
-      if (config.commsFilter) await playChirp('open', config.ttsVolume)
-      await playClip(bytes, config)
-      if (config.commsFilter) await playChirp('close', config.ttsVolume)
-      return { played: true, clip: chosen }
+  matches: Record<string, string[]>,
+  priority: VoicePriority = voicePriorityFor(event)
+): Promise<{ played: boolean; clip: string | null; dropped?: boolean }> {
+  let played = false
+  let clip: string | null = null
+  const outcome = await channel.run(priority, async (signal) => {
+    window.speechSynthesis.cancel()
+    if (config.voiceAttackEnabled && config.voiceAttackCommands[event]) {
+      await window.graves.voiceAttack(config.voiceAttackCommands[event])
+      played = true
+      clip = `voiceattack:${config.voiceAttackCommands[event]}`
+      return
     }
-  }
+    if (config.soundPackEnabled && config.soundPackPath) {
+      const override = config.soundPackOverrides[event]
+      const paths = override ? [override] : matches[event] ?? []
+      const chosen = pickClip(paths, lastClip.get(event) ?? null)
+      if (chosen) {
+        lastClip.set(event, chosen)
+        const bytes = await window.graves.readSoundClip(chosen)
+        if (signal.cancelled()) return
+        if (config.commsFilter) await playChirp('open', config.ttsVolume)
+        await playClip(bytes, config, signal.setStop)
+        if (config.commsFilter) await playChirp('close', config.ttsVolume)
+        played = !signal.cancelled()
+        clip = chosen
+        return
+      }
+    }
 
-  const slot = nettySlotFor(event)
-  const picked = await window.graves.pickNettyClip(slot)
-  if (!picked) return { played: false, clip: null }
-  window.speechSynthesis.cancel()
-  const bytes = await window.graves.readNettyClip(picked.path)
-  if (config.commsFilter) await playChirp('open', config.ttsVolume)
-  await playClip(bytes, config)
-  if (config.commsFilter) await playChirp('close', config.ttsVolume)
-  return { played: true, clip: picked.path }
+    const slot = nettySlotFor(event)
+    const picked = await window.graves.pickNettyClip(slot)
+    if (!picked || signal.cancelled()) return
+    const bytes = await window.graves.readNettyClip(picked.path)
+    if (signal.cancelled()) return
+    if (config.commsFilter) await playChirp('open', config.ttsVolume)
+    await playClip(bytes, config, signal.setStop)
+    if (config.commsFilter) await playChirp('close', config.ttsVolume)
+    played = !signal.cancelled()
+    clip = picked.path
+  })
+  if (outcome === 'dropped') return { played: false, clip: null, dropped: true }
+  return { played, clip }
+}
+
+export async function previewClip(bytes: ArrayBuffer | Uint8Array, config: AppConfig): Promise<void> {
+  await channel.run('interrupt', async (signal) => {
+    window.speechSynthesis.cancel()
+    await playClip(bytes, config, signal.setStop)
+  })
+}
+
+export async function speakLine(
+  text: string,
+  config: AppConfig,
+  priority: VoicePriority = 'interrupt'
+): Promise<'played' | 'dropped'> {
+  return channel.run(priority, async (signal) => {
+    window.speechSynthesis.cancel()
+    if (config.commsFilter) await playChirp('open', config.ttsVolume)
+    await new Promise<void>((resolve) => {
+      const utterance = new SpeechSynthesisUtterance(text)
+      const voice = window.speechSynthesis.getVoices().find((entry) => entry.name === config.ttsVoice)
+      if (voice) utterance.voice = voice
+      utterance.rate = config.ttsRate
+      utterance.pitch = config.ttsPitch
+      utterance.volume = config.ttsVolume
+      const finish = () => resolve()
+      utterance.onend = finish
+      utterance.onerror = finish
+      signal.setStop(() => {
+        window.speechSynthesis.cancel()
+        finish()
+      })
+      if (signal.cancelled()) {
+        finish()
+        return
+      }
+      window.speechSynthesis.speak(utterance)
+      window.setTimeout(finish, Math.max(2500, text.length * 80))
+    })
+    if (config.commsFilter) await playChirp('close', config.ttsVolume)
+  })
 }
 
 export function soundEventForCallout(id: string): string {

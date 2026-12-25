@@ -22,6 +22,7 @@ import { NettyPack } from './voice-pack'
 import { APP_NAME } from '../shared/branding'
 import { formatEventLog, pushLog, type EventLogEntry } from '../shared/event-log'
 import type { SpeechEvent } from '../shared/speech-events'
+import { CommandDedupe } from '../shared/command-dedupe'
 
 let cockpit: BrowserWindow | null = null
 let overlay: BrowserWindow | null = null
@@ -33,6 +34,8 @@ const nettyPack = new NettyPack()
 let pttDown = false
 let eventLog: EventLogEntry[] = []
 let speechArmed = false
+const commandDedupe = new CommandDedupe()
+let cockpitLoads = 0
 
 function recordLog(kind: EventLogEntry['kind'], message: string): void {
   eventLog = pushLog(eventLog, { at: Date.now(), kind, message })
@@ -69,8 +72,16 @@ function createCockpit(): void {
     }
   })
   load(cockpit, 'index')
+  cockpit.webContents.on('did-finish-load', () => {
+    cockpitLoads += 1
+    if (cockpitLoads > 1) startSpeech(true)
+  })
+  cockpit.webContents.on('render-process-gone', () => {
+    speech.stop()
+  })
   cockpit.on('closed', () => {
     cockpit = null
+    speech.stop()
   })
 }
 
@@ -142,13 +153,17 @@ function registerHotkeys(): void {
   })
 }
 
-function startSpeech(): void {
+function startSpeech(force = false): void {
   const config = store.get()
   const result = speech.start(
     config.keyphrase,
     (text) => {
       const source = pttDown ? 'ptt' : 'speech'
       if (!pttDown && config.triggerMode === 'ptt') return
+      if (!commandDedupe.accept(text)) {
+        recordLog('parser', `${text} → ignored duplicate utterance`)
+        return
+      }
       void telemetry.handleUtterance(text, source).then((parsed) => {
         recordLog('parser', `${text} → ${parsed.message}`)
         syncSpeechArmed()
@@ -168,7 +183,8 @@ function startSpeech(): void {
       if (status.state === 'stopped') broadcast('voice:phase', 'idle' satisfies VoicePhase)
       recordLog('mic', `${status.state}: ${status.message}`)
     },
-    speechArmed
+    speechArmed,
+    force
   )
   if (result.state === 'error') recordLog('mic', result.message)
 }
@@ -194,7 +210,7 @@ function bindIpc(): void {
     telemetry.applyConfig(next)
     broadcast('config:state', next)
     registerHotkeys()
-    startSpeech()
+    if (typeof patch.keyphrase === 'string' || typeof patch.triggerMode === 'string') startSpeech(true)
     if (typeof patch.overlayLocked === 'boolean') applyOverlayLock(patch.overlayLocked)
     if (typeof patch.overlayVisible === 'boolean') setOverlayVisible(patch.overlayVisible)
     return next
@@ -214,7 +230,7 @@ function bindIpc(): void {
     return result
   })
   ipcMain.handle('voice:restart', () => {
-    startSpeech()
+    startSpeech(true)
     return speech.status
   })
   ipcMain.handle('voice:speech', () => speech.status)
@@ -321,6 +337,10 @@ app.whenReady().then(() => {
   startSpeech()
 })
 
+app.on('before-quit', () => {
+  speech.stop()
+})
+
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
   speech.stop()
@@ -331,7 +351,7 @@ function syncSpeechArmed(): void {
   const armed = telemetry.markState().armed
   if (armed === speechArmed) return
   speechArmed = armed
-  startSpeech()
+  startSpeech(true)
 }
 
 app.on('window-all-closed', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SOUND_EVENTS, filterClips, type SoundClip } from '../../../shared/soundpack'
 import type { AppConfig } from '../../../shared/types'
-import { playClip } from '../audio'
+import { previewClip } from '../audio'
 
 export function SoundPackPanel({
   config,
@@ -80,7 +80,7 @@ export function SoundPackPanel({
                   if (!path) return
                   window.speechSynthesis.cancel()
                   const bytes = await window.graves.readSoundClip(path)
-                  await playClip(bytes, config)
+                  await previewClip(bytes, config)
                 }}
               >
                 Preview
