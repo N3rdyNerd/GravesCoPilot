@@ -33,7 +33,7 @@ const api = {
   getEventLog: (): Promise<import('../shared/event-log').EventLogEntry[]> => ipcRenderer.invoke('voice:log'),
   clearEventLog: (): Promise<import('../shared/event-log').EventLogEntry[]> => ipcRenderer.invoke('voice:log-clear'),
   exportEventLog: (): Promise<string> => ipcRenderer.invoke('voice:log-export'),
-  addEventLog: (kind: 'mic' | 'parser' | 'audio', message: string): Promise<import('../shared/event-log').EventLogEntry[]> =>
+  addEventLog: (kind: 'mic' | 'parser' | 'audio' | 'mode', message: string): Promise<import('../shared/event-log').EventLogEntry[]> =>
     ipcRenderer.invoke('voice:log-add', { kind, message }),
   onSpeechStatus: (handler: (status: { state: string; message: string }) => void) => subscribe('voice:speech', handler),
   onEventLog: (handler: (entries: import('../shared/event-log').EventLogEntry[]) => void) => subscribe('voice:log', handler),

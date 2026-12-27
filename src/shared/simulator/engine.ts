@@ -195,7 +195,7 @@ export class SimulatorEngine {
           thirst: { current: 76, max: 100 },
           bodyTemperature: { current: 36.7, max: 42 },
           heartRate: this.controls.highG ? 128 : 78,
-          gravity: this.controls.highG ? 7.4 : onFoot ? 1 : 1.2,
+          gravity: this.controls.highG ? 12.4 : onFoot ? 1 : 1.2,
           pressure: 1,
           intoxicationLevel: 0
         },
@@ -281,7 +281,7 @@ export class SimulatorEngine {
               speed: this.ship.speed,
               hydrogenFuel: this.ship.hydrogen,
               quantumFuel: this.ship.quantumFuel,
-              gMeter: { current: this.controls.highG ? 7.4 : 1.1, max: 8.2 },
+              gMeter: { current: this.controls.highG ? 12.4 : 1.1, max: 13.1 },
               boost: { engaged: false, output: 0, reserves: 0.88, critical: false },
               altitude: this.ship.altitude,
               radarAltitude: this.ship.altitude,

@@ -15,6 +15,7 @@ export type ListenMode = 'vad' | 'ptt'
 export type LayoutMode = 'curated' | 'custom'
 export type WhisperThreadPreset = 1 | 2 | 4
 export type BridgeModeId =
+  | 'ship'
   | 'nav'
   | 'scm-flight'
   | 'scm-combat'
@@ -24,7 +25,23 @@ export type BridgeModeId =
   | 'on-foot'
   | 'fps-combat'
 export type Verbosity = 'full' | 'critical' | 'muted'
-export type ThemeId = 'graves' | 'holographic' | 'industrial' | 'obsidian'
+export type ThemeId = 'graves' | 'holographic' | 'industrial' | 'obsidian' | 'frost'
+export type CalloutCategory =
+  | 'gLoad'
+  | 'shields'
+  | 'hydrogen'
+  | 'quantumFuel'
+  | 'quantum'
+  | 'oxygen'
+  | 'radiation'
+  | 'temperature'
+  | 'health'
+  | 'contract'
+  | 'chatter'
+  | 'hull'
+  | 'crimeStat'
+  | 'locomotion'
+  | 'missile'
 export type VoicePhase = 'idle' | 'listening' | 'triggered' | 'speaking' | 'error' | 'starting' | 'armed' | 'summoned'
 export type ChatterLevel = 'off' | 'rare' | 'normal' | 'chatty'
 export type SpeechEngineId = 'whisper' | 'windows'
@@ -83,6 +100,7 @@ export interface FlightState {
   lights: boolean | null
   doorsOpen: string | null
   masterMode: string | null
+  masterModeRaw: string | null
   masterModeSpooled: boolean | null
 }
 
@@ -248,6 +266,7 @@ export interface AppConfig {
   ttsVoice: string
   audioSinkId: string
   calloutsEnabled: boolean
+  callouts: CalloutFlags
   thresholds: CalloutThresholds
   theme: ThemeId
   reducedMotion: boolean
@@ -292,6 +311,24 @@ export interface Itinerary {
   activeIndex: number
 }
 
+export interface CalloutFlags {
+  gLoad: boolean
+  shields: boolean
+  hydrogen: boolean
+  quantumFuel: boolean
+  quantum: boolean
+  oxygen: boolean
+  radiation: boolean
+  temperature: boolean
+  health: boolean
+  contract: boolean
+  chatter: boolean
+  hull: boolean
+  crimeStat: boolean
+  locomotion: boolean
+  missile: boolean
+}
+
 export interface CalloutThresholds {
   shieldWarn: number
   shieldCritical: number
@@ -301,6 +338,8 @@ export interface CalloutThresholds {
   quantumCritical: number
   oxygenWarn: number
   gWarn: number
+  gCooldownMs: number
+  gSustainMs: number
   radiationWarn: number
   tempLow: number
   tempHigh: number
@@ -326,6 +365,7 @@ export interface ParsedCommand {
   companion?: 'quiet' | 'chatter_resume' | 'wake'
   armedCommand?: ParsedCommand
   bridgeMode?: BridgeModeId
+  suggestion?: string
 }
 
 export type StatusQuery =
@@ -344,6 +384,24 @@ export interface VoiceHeard {
   source: 'speech' | 'typed' | 'ptt'
 }
 
+export const DEFAULT_CALLOUTS: CalloutFlags = {
+  gLoad: true,
+  shields: true,
+  hydrogen: true,
+  quantumFuel: true,
+  quantum: true,
+  oxygen: true,
+  radiation: true,
+  temperature: true,
+  health: true,
+  contract: true,
+  chatter: true,
+  hull: true,
+  crimeStat: true,
+  locomotion: true,
+  missile: true
+}
+
 export const DEFAULT_THRESHOLDS: CalloutThresholds = {
   shieldWarn: 0.5,
   shieldCritical: 0.25,
@@ -352,7 +410,9 @@ export const DEFAULT_THRESHOLDS: CalloutThresholds = {
   quantumWarn: 0.25,
   quantumCritical: 0.1,
   oxygenWarn: 0.25,
-  gWarn: 6,
+  gWarn: 10,
+  gCooldownMs: 45000,
+  gSustainMs: 1500,
   radiationWarn: 0.4,
   tempLow: 5,
   tempHigh: 40,

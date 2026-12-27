@@ -2,7 +2,7 @@ import { DEFAULT_LAYOUTS, cloneLayouts } from './layouts'
 import { emptyItinerary } from './itinerary'
 import { DEFAULT_REFLEX } from './reflex'
 import { DEFAULT_VAD_THRESHOLD } from './vad'
-import { DEFAULT_THRESHOLDS, type AppConfig } from './types'
+import { DEFAULT_CALLOUTS, DEFAULT_THRESHOLDS, type AppConfig } from './types'
 
 export function defaultConfig(): AppConfig {
   return {
@@ -23,6 +23,7 @@ export function defaultConfig(): AppConfig {
     ttsVoice: '',
     audioSinkId: '',
     calloutsEnabled: true,
+    callouts: { ...DEFAULT_CALLOUTS },
     thresholds: { ...DEFAULT_THRESHOLDS },
     theme: 'graves',
     reducedMotion: false,
@@ -50,7 +51,7 @@ export function defaultConfig(): AppConfig {
     micDeviceId: '',
     vadThreshold: DEFAULT_VAD_THRESHOLD,
     layoutMode: 'curated',
-    bridgeMode: 'scm-flight',
+    bridgeMode: 'ship',
     whisperThreads: 2,
     listenMode: 'vad'
   }

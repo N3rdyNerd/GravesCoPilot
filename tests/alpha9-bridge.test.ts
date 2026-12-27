@@ -5,8 +5,9 @@ import { defaultConfig } from '../src/shared/config'
 import { whisperSessionOptions } from '../src/shared/whisper-runtime'
 
 describe('alpha.9 curated bridge and voice polish', () => {
-  it('defines all 8 bridge modes with the sculpted slot set', () => {
+  it('defines all 9 bridge modes with the sculpted slot set', () => {
     expect(BRIDGE_MODES.map((mode) => mode.id)).toEqual([
+      'ship',
       'nav',
       'scm-flight',
       'scm-combat',

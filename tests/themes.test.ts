@@ -9,9 +9,10 @@ describe('theme settings', () => {
     expect(config.reducedMotion).toBe(false)
   })
 
-  it('lists the four cockpit themes', () => {
-    expect(THEMES.map((theme) => theme.id)).toEqual(['graves', 'holographic', 'industrial', 'obsidian'])
+  it('lists the five cockpit themes including Frost', () => {
+    expect(THEMES.map((theme) => theme.id)).toEqual(['graves', 'holographic', 'industrial', 'obsidian', 'frost'])
     expect(isThemeId('industrial')).toBe(true)
+    expect(isThemeId('frost')).toBe(true)
     expect(isThemeId('drake')).toBe(false)
   })
 })

@@ -15,6 +15,7 @@ import type {
   PowerState
 } from '../types'
 import { BALANCED_POWER } from '../power'
+import { normalizeLocomotion, normalizeMasterMode, normalizeOperatorMode, rawMasterModeValue } from '../master-mode'
 
 const SPACE_ALT = 1_000_000
 const ABS_ZERO = -273
@@ -109,8 +110,8 @@ function detectContext(frame: Rec): SeatContext {
   const actor = rec(frame.actor)
   const actorState = rec(actor?.state)
   const role = enumName(actorState?.crewRole ?? actorState?.crew_role)
-  const operator = enumName(actorState?.operatorMode ?? actorState?.operator_mode)
-  const locomotion = enumName(actorState?.locomotion)
+  const operator = normalizeOperatorMode(enumName(actorState?.operatorMode ?? actorState?.operator_mode) ?? actorState?.operatorMode ?? actorState?.operator_mode)
+  const locomotion = normalizeLocomotion(enumName(actorState?.locomotion) ?? actorState?.locomotion)
 
   if (role === 'GUNNER' || operator === 'TURRET') return 'turret'
   if (rec(frame.vehicle) || role === 'PILOT' || locomotion === 'SEATED') return 'pilot'
@@ -155,7 +156,9 @@ function flightOf(vehicleState: Rec | null): FlightState | null {
   const boost = rec(instruments?.boost)
   const gMeter = rec(instruments?.gMeter ?? instruments?.g_meter)
   const doors = rec(vehicleState?.doors)
-  const master = rec(vehicleState?.masterMode ?? vehicleState?.master_mode)
+  const masterRaw = vehicleState?.masterMode ?? vehicleState?.master_mode
+  const master = rec(masterRaw)
+  const masterModeValue = master ? (master.mode ?? master.masterMode ?? master.master_mode) : masterRaw
   return {
     speed: num(instruments?.speed),
     altitude: altitude(instruments?.altitude),
@@ -170,7 +173,8 @@ function flightOf(vehicleState: Rec | null): FlightState | null {
     gear: enumName(state?.gear),
     lights: bool(vehicleState?.lightsEnabled ?? vehicleState?.lights_enabled),
     doorsOpen: enumName(doors?.openState ?? doors?.open_state),
-    masterMode: enumName(master?.mode),
+    masterMode: normalizeMasterMode(masterModeValue) ?? enumName(masterModeValue),
+    masterModeRaw: rawMasterModeValue(masterModeValue),
     masterModeSpooled: bool(master?.spooled)
   }
 }
@@ -314,8 +318,8 @@ function vitalsOf(frame: Rec): VitalsState | null {
     location: locationName(state?.location),
     locationHierarchy: locationHierarchy(state?.location),
     jurisdiction: jurisdictionName(state?.location),
-    locomotion: enumName(state?.locomotion),
-    operatorMode: enumName(state?.operatorMode ?? state?.operator_mode),
+    locomotion: normalizeLocomotion(enumName(state?.locomotion) ?? state?.locomotion),
+    operatorMode: normalizeOperatorMode(enumName(state?.operatorMode ?? state?.operator_mode) ?? state?.operatorMode ?? state?.operator_mode),
     playerName: str(state?.playerName ?? state?.player_name)
   }
 }
@@ -444,8 +448,8 @@ export function normalizeFrame(raw: unknown, previous?: CopilotState | null): Co
     debug: debugOf(frame),
     seatName: str(actorState?.seatName ?? actorState?.seat_name),
     crewRole: enumName(actorState?.crewRole ?? actorState?.crew_role),
-    operatorMode: enumName(actorState?.operatorMode ?? actorState?.operator_mode),
-    locomotion: enumName(actorState?.locomotion),
+    operatorMode: normalizeOperatorMode(enumName(actorState?.operatorMode ?? actorState?.operator_mode) ?? actorState?.operatorMode ?? actorState?.operator_mode),
+    locomotion: normalizeLocomotion(enumName(actorState?.locomotion) ?? actorState?.locomotion),
     power: powerOf(vehicleState, previous?.power ?? null)
   }
   next.warnings = warningsOf(next)

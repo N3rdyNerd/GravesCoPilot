@@ -1,5 +1,5 @@
-import type { CalloutEvent, CalloutThresholds, CopilotState, Verbosity } from '../types'
-import { DEFAULT_THRESHOLDS } from '../types'
+import type { CalloutEvent, CalloutFlags, CalloutThresholds, CopilotState, Verbosity } from '../types'
+import { DEFAULT_CALLOUTS, DEFAULT_THRESHOLDS } from '../types'
 import { faceLabel } from '../telemetry/normalize'
 
 interface Armed {
@@ -7,20 +7,50 @@ interface Armed {
   latched: boolean
 }
 
+export function calloutCategory(id: string): keyof CalloutFlags | null {
+  if (id === 'g-high' || id.startsWith('g-')) return 'gLoad'
+  if (id.startsWith('shield-') || id.startsWith('face-down-')) return 'shields'
+  if (id.startsWith('h-')) return 'hydrogen'
+  if (id.startsWith('q-')) return 'quantumFuel'
+  if (id.startsWith('qt-')) return 'quantum'
+  if (id === 'o2' || id.startsWith('o2')) return 'oxygen'
+  if (id === 'rad' || id.startsWith('rad')) return 'radiation'
+  if (id.startsWith('temp-')) return 'temperature'
+  if (id.startsWith('health-') || id === 'hydration') return 'health'
+  if (id.startsWith('contract-')) return 'contract'
+  if (id.startsWith('chatter-')) return 'chatter'
+  if (id.startsWith('hull-')) return 'hull'
+  if (id.startsWith('cs-')) return 'crimeStat'
+  if (id.startsWith('loco-')) return 'locomotion'
+  if (id === 'missile-lock') return 'missile'
+  return null
+}
+
+export function filterCallouts(events: CalloutEvent[], flags: CalloutFlags = DEFAULT_CALLOUTS): CalloutEvent[] {
+  return events.filter((event) => {
+    const category = calloutCategory(event.id)
+    return !category || flags[category] !== false
+  })
+}
+
 export class CalloutEngine {
   private readonly armed = new Map<string, Armed>()
   private previous: CopilotState | null = null
+  private gHighSince: number | null = null
   thresholds: CalloutThresholds
   verbosity: Verbosity
+  enabled: CalloutFlags
 
-  constructor(thresholds: CalloutThresholds = DEFAULT_THRESHOLDS, verbosity: Verbosity = 'full') {
+  constructor(thresholds: CalloutThresholds = DEFAULT_THRESHOLDS, verbosity: Verbosity = 'full', enabled: CalloutFlags = DEFAULT_CALLOUTS) {
     this.thresholds = thresholds
     this.verbosity = verbosity
+    this.enabled = enabled
   }
 
   reset(): void {
     this.armed.clear()
     this.previous = null
+    this.gHighSince = null
   }
 
   evaluate(state: CopilotState, now = Date.now()): CalloutEvent[] {
@@ -68,7 +98,7 @@ export class CalloutEngine {
 
     const g = state.flight?.gCurrent ?? state.vitals?.gravity
     if (g !== null && g !== undefined) {
-      this.thresholdUp(events, 'g-high', Math.abs(g), t.gWarn, 0.8, now, true, 'High G load.')
+      this.sustainedG(events, Math.abs(g), now)
     }
 
     const oxygen = state.vitals?.oxygen.ratio
@@ -131,8 +161,9 @@ export class CalloutEngine {
     }
 
     this.previous = state
-    if (this.verbosity === 'critical') return events.filter((event) => event.critical)
-    return events
+    const filtered = filterCallouts(events, this.enabled)
+    if (this.verbosity === 'critical') return filtered.filter((event) => event.critical)
+    return filtered
   }
 
   private slot(id: string): Armed {
@@ -143,11 +174,28 @@ export class CalloutEngine {
     return created
   }
 
-  private speak(events: CalloutEvent[], id: string, now: number, critical: boolean, text: string): void {
+  private speak(events: CalloutEvent[], id: string, now: number, critical: boolean, text: string, cooldownMs = this.thresholds.cooldownMs): void {
     const slot = this.slot(id)
-    if (now - slot.lastSpokenAt < this.thresholds.cooldownMs) return
+    if (now - slot.lastSpokenAt < cooldownMs) return
     slot.lastSpokenAt = now
     events.push({ id, text, critical })
+  }
+
+  private sustainedG(events: CalloutEvent[], value: number, now: number): void {
+    const trip = this.thresholds.gWarn
+    const sustain = this.thresholds.gSustainMs ?? 1500
+    const cooldown = this.thresholds.gCooldownMs ?? 45000
+    const slot = this.slot('g-high')
+    if (value >= trip) {
+      if (this.gHighSince === null) this.gHighSince = now
+      if (!slot.latched && now - this.gHighSince >= sustain) {
+        slot.latched = true
+        this.speak(events, 'g-high', now, true, 'High G load.', cooldown)
+      }
+    } else if (value <= trip - 0.8) {
+      this.gHighSince = null
+      slot.latched = false
+    }
   }
 
   private thresholdDown(

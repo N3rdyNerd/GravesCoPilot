@@ -1,4 +1,7 @@
-import type { CopilotState } from './types'
+import type { BridgeModeId, CopilotState } from './types'
+import { normalizeLocomotion, normalizeMasterMode, normalizeOperatorMode } from './master-mode'
+
+export { normalizeMasterMode }
 
 export const BRIDGE_SLOTS = [
   'topLeft',
@@ -16,15 +19,7 @@ export const BRIDGE_SLOTS = [
 ] as const
 
 export type BridgeSlot = (typeof BRIDGE_SLOTS)[number]
-export type BridgeModeId =
-  | 'nav'
-  | 'scm-flight'
-  | 'scm-combat'
-  | 'mining'
-  | 'salvage'
-  | 'cargo'
-  | 'on-foot'
-  | 'fps-combat'
+export type { BridgeModeId }
 
 export interface BridgePanel {
   id: string
@@ -41,6 +36,25 @@ export interface BridgeMode {
 const panel = (id: string, title: string): BridgePanel => ({ id, title })
 
 export const BRIDGE_MODES: BridgeMode[] = [
+  {
+    id: 'ship',
+    label: 'SHIP',
+    group: 'ship',
+    slots: {
+      topLeft: panel('power', 'Power Allocation'),
+      topCenter: panel('hull', 'Ship Overview'),
+      topRight: panel('shields', 'Shields'),
+      bottom: panel('actions', 'Ship Controls'),
+      left1: panel('flight', 'Flight'),
+      left2: panel('vitals', 'Pilot Vitals'),
+      left3: panel('contract', 'Contracts'),
+      left4: panel('location', 'Location'),
+      right1: panel('fuel', 'Fuel'),
+      right2: panel('systems', 'Ship Systems'),
+      right3: panel('contract', 'Contracts'),
+      right4: panel('voice-feed', 'Event / Voice Feed')
+    }
+  },
   {
     id: 'nav',
     label: 'NAV',
@@ -196,22 +210,89 @@ export const BRIDGE_MODES: BridgeMode[] = [
 ]
 
 export function bridgeModeById(id: string): BridgeMode {
-  return BRIDGE_MODES.find((mode) => mode.id === id) ?? BRIDGE_MODES[1]
+  return BRIDGE_MODES.find((mode) => mode.id === id) ?? BRIDGE_MODES.find((mode) => mode.id === 'ship') ?? BRIDGE_MODES[0]
 }
 
-export function deriveBridgeMode(state: CopilotState | null): BridgeModeId {
-  if (!state) return 'scm-flight'
-  if (state.context === 'on-foot' || state.locomotion === 'ON_FOOT' || state.locomotion === 'EVA') {
-    return state.operatorMode === 'COMBAT' ? 'fps-combat' : 'on-foot'
+export interface BridgeModeDecision {
+  mode: BridgeModeId
+  rawMasterMode: string | null
+  normalizedMasterMode: string | null
+  source: 'auto' | 'manual'
+  reason: string
+  logLine: string
+}
+
+function combatIndicators(state: CopilotState): boolean {
+  const operator = normalizeOperatorMode(state.operatorMode)
+  if (operator === 'COMBAT' || operator === 'MISSILE') return true
+  return state.annunciators.some((light) => light.id === 'misl' && (light.severity === 'warning' || light.severity === 'caution'))
+}
+
+function quantumBusy(state: CopilotState): boolean {
+  const quantum = state.quantum?.state
+  return quantum === 'ALIGNING' || quantum === 'TRAVELING' || state.operatorMode === 'QUANTUM_NAVIGATION' || normalizeOperatorMode(state.operatorMode) === 'QUANTUM_NAVIGATION'
+}
+
+export function deriveBridgeMode(state: CopilotState | null, options?: { combatPinned?: boolean; fpsPinned?: boolean }): BridgeModeId {
+  return decideBridgeMode(state, { autoSwitch: true, ...options }).mode
+}
+
+export function decideBridgeMode(
+  state: CopilotState | null,
+  options: { autoSwitch: boolean; pinnedMode?: BridgeModeId | string | null; combatPinned?: boolean; fpsPinned?: boolean }
+): BridgeModeDecision {
+  const rawMasterMode = state?.flight?.masterModeRaw ?? state?.flight?.masterMode ?? null
+  const normalizedMasterMode = normalizeMasterMode(state?.flight?.masterMode ?? rawMasterMode)
+  if (!options.autoSwitch) {
+    const mode = (options.pinnedMode as BridgeModeId) || 'ship'
+    return finishDecision(mode, rawMasterMode, normalizedMasterMode, 'manual', `pinned ${mode}`)
   }
-  if (state.operatorMode === 'MINING') return 'mining'
-  if (state.operatorMode === 'SALVAGE') return 'salvage'
-  if (state.operatorMode === 'COMBAT' || state.operatorMode === 'MISSILE') return 'scm-combat'
-  if (state.flight?.masterMode === 'NAVIGATION' || state.operatorMode === 'QUANTUM_NAVIGATION') return 'nav'
-  return 'scm-flight'
+  if (!state) return finishDecision('ship', rawMasterMode, normalizedMasterMode, 'auto', 'no telemetry')
+
+  const locomotion = normalizeLocomotion(state.locomotion)
+  const operator = normalizeOperatorMode(state.operatorMode)
+  if (state.context === 'on-foot' || locomotion === 'ON_FOOT' || locomotion === 'EVA') {
+    const fps = options.fpsPinned || operator === 'COMBAT'
+    return finishDecision(fps ? 'fps-combat' : 'on-foot', rawMasterMode, normalizedMasterMode, 'auto', fps ? 'on foot combat' : 'on foot')
+  }
+  if (operator === 'MINING') return finishDecision('mining', rawMasterMode, normalizedMasterMode, 'auto', 'operator mining')
+  if (operator === 'SALVAGE') return finishDecision('salvage', rawMasterMode, normalizedMasterMode, 'auto', 'operator salvage')
+  if (quantumBusy(state)) {
+    return finishDecision('nav', rawMasterMode, normalizedMasterMode, 'auto', 'quantum spool or travel')
+  }
+  if (normalizedMasterMode === 'NAVIGATION') return finishDecision('nav', rawMasterMode, normalizedMasterMode, 'auto', 'master mode NAV')
+  if (options.combatPinned || combatIndicators(state)) {
+    return finishDecision('scm-combat', rawMasterMode, normalizedMasterMode, 'auto', options.combatPinned ? 'combat sub-mode pinned' : 'combat indicators')
+  }
+  if (normalizedMasterMode === 'SCM' && state.flight?.landed) {
+    return finishDecision('ship', rawMasterMode, normalizedMasterMode, 'auto', 'landed idle in SCM')
+  }
+  if (normalizedMasterMode === 'SCM' || normalizedMasterMode === 'STEALTH') {
+    return finishDecision('scm-flight', rawMasterMode, normalizedMasterMode, 'auto', `master mode ${normalizedMasterMode}`)
+  }
+  if (state.flight?.landed) return finishDecision('ship', rawMasterMode, normalizedMasterMode, 'auto', 'landed idle')
+  return finishDecision('scm-flight', rawMasterMode, normalizedMasterMode, 'auto', 'default SCM flight')
+}
+
+function finishDecision(
+  mode: BridgeModeId,
+  rawMasterMode: string | null,
+  normalizedMasterMode: string | null,
+  source: 'auto' | 'manual',
+  reason: string
+): BridgeModeDecision {
+  return {
+    mode,
+    rawMasterMode,
+    normalizedMasterMode,
+    source,
+    reason,
+    logLine: `Mode ${mode} · ${source} · raw masterMode=${rawMasterMode ?? 'none'} · normalized=${normalizedMasterMode ?? 'none'} · ${reason}`
+  }
 }
 
 export const BRIDGE_VOICE: Array<{ phrases: string[]; mode: BridgeModeId; actionName?: string; label: string; soundEvent: string }> = [
+  { phrases: ['ship mode', 'overview mode', 'bridge overview'], mode: 'ship', label: 'Ship bridge', soundEvent: 'mode_utility' },
   { phrases: ['nav mode', 'navigation mode', 'master mode nav'], mode: 'nav', actionName: 'v_master_mode_set_nav', label: 'NAV bridge', soundEvent: 'mode_utility' },
   { phrases: ['flight mode', 'scm flight', 'scm mode'], mode: 'scm-flight', actionName: 'v_master_mode_set_scm', label: 'SCM Flight bridge', soundEvent: 'mode_combat' },
   { phrases: ['combat mode', 'scm combat'], mode: 'scm-combat', actionName: 'v_master_mode_set_scm', label: 'SCM Combat bridge', soundEvent: 'mode_combat' },
@@ -223,7 +304,9 @@ export const BRIDGE_VOICE: Array<{ phrases: string[]; mode: BridgeModeId; action
 ]
 
 export function matchBridgeVoice(rest: string): (typeof BRIDGE_VOICE)[number] | null {
-  return BRIDGE_VOICE.find((entry) => entry.phrases.includes(rest)) ?? null
+  const spoken = rest.trim().toLowerCase()
+  const ranked = BRIDGE_VOICE.flatMap((entry) => entry.phrases.map((phrase) => ({ entry, phrase }))).sort((a, b) => b.phrase.length - a.phrase.length)
+  return ranked.find((item) => spoken === item.phrase || spoken.includes(item.phrase))?.entry ?? null
 }
 
 export interface SwitchButton {
@@ -234,6 +317,14 @@ export interface SwitchButton {
 }
 
 export const SHIP_SWITCHBOARDS: Record<Exclude<BridgeModeId, 'on-foot' | 'fps-combat'>, SwitchButton[]> = {
+  ship: [
+    { label: 'GEAR', action: 'v_toggle_landing_system' },
+    { label: 'VTOL', action: 'v_vtol_toggle' },
+    { label: 'LIGHTS', action: 'v_lights' },
+    { label: 'DOORS', action: 'v_toggle_all_doors' },
+    { label: 'LOCKS', action: 'v_toggle_all_doorlocks' },
+    { label: 'DOCKING', action: 'v_docking_request' }
+  ],
   nav: [
     { label: 'GEAR', action: 'v_toggle_landing_system' },
     { label: 'DOORS', action: 'v_toggle_all_doors' },

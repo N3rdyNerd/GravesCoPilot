@@ -8,6 +8,8 @@ import { ReflexEngine } from '../shared/reflex'
 import type { ParsedCommand } from '../shared/types'
 import { balancePower, giveRemaining, halfPower, maxPower, setShare, type PowerAllocation, type PowerIntent } from '../shared/power'
 import { emptyState, normalizeFrame } from '../shared/telemetry/normalize'
+import { decideBridgeMode } from '../shared/bridge'
+import { filterCallouts } from '../shared/copilot/callouts'
 import { SimulatorEngine, type SimulatorControls } from '../shared/simulator/engine'
 import type {
   AppConfig,
@@ -40,11 +42,12 @@ export class TelemetryService extends EventEmitter {
   private markTimer: NodeJS.Timeout | null = null
   private greeted = false
   private reflex = new ReflexEngine()
+  private lastModeLog = ''
 
   constructor(config: AppConfig) {
     super()
     this.config = config
-    this.callouts = new CalloutEngine(config.thresholds, config.verbosity)
+    this.callouts = new CalloutEngine(config.thresholds, config.verbosity, config.callouts)
     this.status = this.makeStatus(config.simulator ? 'simulator' : 'disconnected', config.simulator ? 'Simulator Mode' : 'Not connected')
   }
 
@@ -61,6 +64,7 @@ export class TelemetryService extends EventEmitter {
     this.config = config
     this.callouts.thresholds = config.thresholds
     this.callouts.verbosity = config.verbosity
+    this.callouts.enabled = config.callouts
     this.chatter.setMuted(config.chatterMuted)
     if (restart) this.start()
   }
@@ -182,8 +186,13 @@ export class TelemetryService extends EventEmitter {
 
     if (!effective) return { message: 'Ignored: keyphrase not heard.' }
     if (effective.kind === 'unknown') {
-      this.emit('speak', { text: 'Command not recognized.', soundEvent: 'command_unknown' })
-      return { spoken: 'Command not recognized.', message: `Unknown command: ${effective.phrase}`, soundEvent: 'command_unknown' }
+      const spoken = effective.suggestion ? `Did you mean ${effective.suggestion}?` : 'Command not recognized.'
+      this.emit('speak', { text: spoken, soundEvent: 'command_unknown' })
+      return {
+        spoken,
+        message: effective.suggestion ? `Unknown command: ${effective.phrase}. Best guess: ${effective.suggestion}` : `Unknown command: ${effective.phrase}`,
+        soundEvent: 'command_unknown'
+      }
     }
 
     if (effective.kind === 'arm' && effective.armedCommand) {
@@ -399,9 +408,13 @@ export class TelemetryService extends EventEmitter {
     }
     this.emit('state', this.state)
     this.emit('status', this.status)
+    this.logModeDecision()
 
     if (this.config.calloutsEnabled) {
-      const events = [...this.callouts.evaluate(this.state, now), ...this.quantumEta.evaluate(this.state)]
+      const events = filterCallouts(
+        [...this.callouts.evaluate(this.state, now), ...this.quantumEta.evaluate(this.state)],
+        this.config.callouts
+      )
       for (const event of events) {
         this.chatter.noteAlert(now)
         this.emit('callout', event)
@@ -409,7 +422,7 @@ export class TelemetryService extends EventEmitter {
     }
 
     const chatter = this.chatter.evaluate(this.state, this.config.chatter, { armed: Boolean(this.armed), now })
-    if (chatter && this.config.calloutsEnabled && this.config.verbosity !== 'muted') this.emit('callout', chatter)
+    if (chatter && this.config.calloutsEnabled && this.config.verbosity !== 'muted' && this.config.callouts.chatter) this.emit('callout', chatter)
 
     void this.runReflex(now)
 
@@ -417,6 +430,18 @@ export class TelemetryService extends EventEmitter {
       this.greeted = true
       this.emit('speak', { text: 'O.R.B.I.T. CoPilot online.', soundEvent: 'startup_greeting' })
     }
+  }
+
+  private logModeDecision(): void {
+    const decision = decideBridgeMode(this.state, {
+      autoSwitch: this.config.autoSwitchMode,
+      pinnedMode: this.config.bridgeMode,
+      combatPinned: !this.config.autoSwitchMode && this.config.bridgeMode === 'scm-combat',
+      fpsPinned: !this.config.autoSwitchMode && this.config.bridgeMode === 'fps-combat'
+    })
+    if (decision.logLine === this.lastModeLog) return
+    this.lastModeLog = decision.logLine
+    this.emit('mode-decision', decision)
   }
 
   private scheduleReconnect(): void {

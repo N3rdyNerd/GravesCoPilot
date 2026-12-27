@@ -77,6 +77,7 @@ applied to both the cockpit and the compact overlay:
 - **Holographic Cyan** — ice-blue holographic glass
 - **Industrial Tactical** — amber CRT and military bevels
 - **Sleek Obsidian** — white, gold, and soft cyan
+- **Frost** — frosted glass, ice blue, and cyan
 
 **Reduced Motion** in Settings keeps the same readouts without animated
 gauges, pulses, or sweeps.
@@ -190,6 +191,13 @@ npm run dist
 That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
+
+### 0.1.0-alpha.10
+
+- The Curated Bridge now follows the ship: NAV, SCM, quantum travel, and getting out of the seat switch the cockpit automatically. Clicking a mode tab pins that view, and the AUTO pill returns to following the game. Each switch is written to the Event & Voice Log with the raw master-mode value.
+- Voice commands accept natural phrasing. “Call for takeoff”, “request landing”, and similar ATC lines fire the docking request, and near-misses ask “Did you mean …?” instead of guessing.
+- Settings can mute individual callouts. High-G warnings now wait for 10G sustained for 1.5 seconds and stay quiet for 45 seconds afterward, which stops a Stingray from being nagged by single spikes.
+- Ship and On-Foot cockpits use the new frosted panel layout around the Netty orb, with a SHIP overview tab, real telemetry only, and a Frost theme. Custom Grid is unchanged.
 
 ### 0.1.0-alpha.9.3
 

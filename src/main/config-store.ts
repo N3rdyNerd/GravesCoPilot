@@ -7,7 +7,7 @@ import { parseItinerary, emptyItinerary } from '../shared/itinerary'
 import { isThemeId } from '../shared/themes'
 import { DEFAULT_REFLEX } from '../shared/reflex'
 import { DEFAULT_VAD_THRESHOLD } from '../shared/vad'
-import type { AppConfig, BridgeModeId, LearnedPhrase, ReflexSettings } from '../shared/types'
+import { DEFAULT_CALLOUTS, type AppConfig, type BridgeModeId, type CalloutFlags, type LearnedPhrase, type ReflexSettings } from '../shared/types'
 
 export class ConfigStore {
   private readonly path: string
@@ -33,7 +33,8 @@ export class ConfigStore {
       soundPackOverrides: patch.soundPackOverrides ?? this.data.soundPackOverrides,
       voiceAttackCommands: patch.voiceAttackCommands ?? this.data.voiceAttackCommands,
       learnedPhrases: patch.learnedPhrases ?? this.data.learnedPhrases,
-      reflex: patch.reflex ? mergeReflex(this.data.reflex, patch.reflex) : this.data.reflex
+      reflex: patch.reflex ? mergeReflex(this.data.reflex, patch.reflex) : this.data.reflex,
+      callouts: patch.callouts ? { ...this.data.callouts, ...patch.callouts } : this.data.callouts
     }
     this.write()
     return this.data
@@ -48,7 +49,6 @@ export class ConfigStore {
         ...parsed,
         theme: isThemeId(parsed.theme) ? parsed.theme : base.theme,
         reducedMotion: Boolean(parsed.reducedMotion),
-        autoSwitchMode: parsed.autoSwitchMode !== false,
         ttsRate: clamp(parsed.ttsRate, 0.5, 2, base.ttsRate),
         ttsPitch: clamp(parsed.ttsPitch, 0, 2, base.ttsPitch),
         ttsVolume: clamp(parsed.ttsVolume, 0, 1, base.ttsVolume),
@@ -58,7 +58,8 @@ export class ConfigStore {
         soundPackOverrides: parsed.soundPackOverrides ?? {},
         voiceAttackCommands: parsed.voiceAttackCommands ?? {},
         itinerary: safeItinerary(parsed.itinerary),
-        thresholds: { ...base.thresholds, ...(parsed.thresholds ?? {}) },
+        thresholds: migrateThresholds(base.thresholds, parsed.thresholds),
+        callouts: mergeCallouts(parsed.callouts),
         layouts: ensureTrackerModules(parsed.layouts ?? base.layouts),
         chatter: isChatter(parsed.chatter) ? parsed.chatter : base.chatter,
         chatterMuted: Boolean(parsed.chatterMuted),
@@ -72,6 +73,7 @@ export class ConfigStore {
         vadThreshold: clamp(parsed.vadThreshold, 0.002, 0.05, DEFAULT_VAD_THRESHOLD),
         layoutMode: parsed.layoutMode === 'custom' ? 'custom' : 'curated',
         bridgeMode: isBridgeMode(parsed.bridgeMode) ? parsed.bridgeMode : base.bridgeMode,
+        autoSwitchMode: parsed.callouts ? parsed.autoSwitchMode !== false : true,
         whisperThreads: parsed.whisperThreads === 1 || parsed.whisperThreads === 4 ? parsed.whisperThreads : 2,
         listenMode: parsed.listenMode === 'ptt' ? 'ptt' : 'vad'
       }
@@ -101,7 +103,19 @@ function migrateWake(parsed: Partial<AppConfig>): string {
 }
 
 function isBridgeMode(value: unknown): value is BridgeModeId {
-  return value === 'nav' || value === 'scm-flight' || value === 'scm-combat' || value === 'mining' || value === 'salvage' || value === 'cargo' || value === 'on-foot' || value === 'fps-combat'
+  return value === 'ship' || value === 'nav' || value === 'scm-flight' || value === 'scm-combat' || value === 'mining' || value === 'salvage' || value === 'cargo' || value === 'on-foot' || value === 'fps-combat'
+}
+
+function mergeCallouts(parsed?: Partial<CalloutFlags> | null): CalloutFlags {
+  return { ...DEFAULT_CALLOUTS, ...(parsed ?? {}) }
+}
+
+function migrateThresholds(base: AppConfig['thresholds'], parsed?: Partial<AppConfig['thresholds']> | null): AppConfig['thresholds'] {
+  const next = { ...base, ...(parsed ?? {}) }
+  if (parsed?.gWarn === 6) next.gWarn = 10
+  if (typeof parsed?.gCooldownMs !== 'number') next.gCooldownMs = base.gCooldownMs
+  if (typeof parsed?.gSustainMs !== 'number') next.gSustainMs = base.gSustainMs
+  return next
 }
 
 function isLearned(value: unknown): value is LearnedPhrase {

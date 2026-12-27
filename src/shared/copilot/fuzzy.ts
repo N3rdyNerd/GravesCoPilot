@@ -19,7 +19,28 @@ const FILLERS = new Set([
   'could',
   'would',
   'will',
-  'ya'
+  'ya',
+  'okay',
+  'ok',
+  'alright',
+  'lets',
+  'let',
+  'us',
+  'go',
+  'ahead',
+  'need',
+  'want',
+  'i',
+  'we',
+  'do',
+  'did',
+  'maybe',
+  'netty',
+  'nettie',
+  'computer',
+  'copilot',
+  'co',
+  'pilot'
 ])
 
 const CONTRACTIONS: Record<string, string> = {
@@ -29,6 +50,17 @@ const CONTRACTIONS: Record<string, string> = {
   "can't": 'cannot',
   "it's": 'it is',
   "let's": 'let us'
+}
+
+const MISHEARS: Record<string, string> = {
+  takeoff: 'takeoff',
+  'take-off': 'takeoff',
+  gears: 'gear',
+  sheilds: 'shields',
+  sheild: 'shield',
+  qauntum: 'quantum',
+  quantom: 'quantum',
+  hanger: 'hangar'
 }
 
 export function expandContractions(text: string): string {
@@ -42,11 +74,14 @@ export function expandContractions(text: string): string {
 
 export function tokenizeCommand(text: string): string[] {
   return expandContractions(text)
+    .replace(/\btake[\s-]*off\b/g, 'takeoff')
+    .replace(/\btake[\s-]*of\b/g, 'takeoff')
     .replace(/[^a-z0-9%\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .split(' ')
     .filter(Boolean)
+    .map((token) => MISHEARS[token] ?? token)
 }
 
 export function stripFillers(tokens: string[]): string[] {
@@ -69,15 +104,32 @@ export function levenshtein(left: string, right: string): number {
   return grid[left.length][right.length]
 }
 
+function tokensMatch(left: string, right: string): boolean {
+  if (left === right) return true
+  if (left.length > 3 && right.length > 3 && levenshtein(left, right) <= 1) return true
+  if ((left === 'takeoff' && (right === 'launch' || right === 'departure')) || (right === 'takeoff' && (left === 'launch' || left === 'departure'))) {
+    return true
+  }
+  return false
+}
+
 export function tokenScore(spoken: string[], phrase: string[]): number {
   if (!spoken.length || !phrase.length) return 0
   let hits = 0
+  let weight = 0
   for (const word of phrase) {
-    const matched = spoken.some((token) => token === word || (word.length > 3 && levenshtein(token, word) <= 1))
-    if (matched) hits += 1
+    const importance = word.length > 3 ? 1.25 : 1
+    weight += importance
+    if (spoken.some((token) => tokensMatch(token, word))) hits += importance
   }
-  const coverage = hits / phrase.length
-  const extra = spoken.filter((token) => !phrase.some((word) => token === word || (word.length > 3 && levenshtein(token, word) <= 1))).length
+  const coverage = hits / weight
+  const extra = spoken.filter((token) => !phrase.some((word) => tokensMatch(token, word))).length
   const penalty = extra / Math.max(spoken.length, 1)
-  return Math.max(0, coverage - penalty * 0.35)
+  return Math.max(0, coverage - penalty * 0.18)
+}
+
+export function keywordScore(spoken: string[], keywords: string[]): number {
+  if (!keywords.length) return 0
+  const hits = keywords.filter((word) => spoken.some((token) => tokensMatch(token, word))).length
+  return hits / keywords.length
 }

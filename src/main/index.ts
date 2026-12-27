@@ -420,7 +420,11 @@ app.whenReady().then(() => {
     broadcast('voice:phase', 'speaking' satisfies VoicePhase)
     broadcast('voice:speak', { text, soundEvent })
   })
+  telemetry.on('mode-decision', (decision: { logLine: string }) => {
+    recordLog('mode', decision.logLine)
+  })
   telemetry.on('callout', (event) => {
+    recordLog('parser', `⚠ ${event.text}`)
     broadcast('voice:callout', event)
     broadcast('voice:phase', 'speaking' satisfies VoicePhase)
   })

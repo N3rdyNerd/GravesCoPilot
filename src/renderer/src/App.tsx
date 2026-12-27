@@ -4,7 +4,8 @@ import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
 import { MODULE_CATALOG, ensureTrackerModules, layoutFor } from '../../shared/layouts'
 import { THEMES } from '../../shared/themes'
-import type { AppConfig, ConnectionStatus, CopilotState, SeatContext, ThemeId, TriggerableAction, VoicePhase } from '../../shared/types'
+import type { AppConfig, CalloutFlags, ConnectionStatus, CopilotState, SeatContext, ThemeId, TriggerableAction, VoicePhase } from '../../shared/types'
+import { calloutCategory } from '../../shared/copilot/callouts'
 import type { SimulatorControls } from '../../shared/simulator/engine'
 import {
   ActionsModule,
@@ -36,15 +37,13 @@ import { arriveIfMatched, courseMismatch, sampleItinerary } from '../../shared/i
 import { playEvent, soundEventForCallout, speakLine } from './audio'
 import { voicePriorityFor } from '../../shared/audio-channel'
 import { WhisperMic } from './whisper-mic'
-import { reflexModeLabel } from '../../shared/reflex'
 import { COMMAND_CATALOG } from '../../shared/copilot/commands'
 import type { BridgeModeId, LayoutMode, LearnedPhrase, ListenMode, ReflexSettings, SpeechEngineId, WhisperThreadPreset } from '../../shared/types'
-import { BRIDGE_MODES, deriveBridgeMode } from '../../shared/bridge'
+import { decideBridgeMode } from '../../shared/bridge'
 import { CuratedBridge } from './bridge/CuratedBridge'
 import { HelmetVisor } from './bridge/HelmetVisor'
-import { RunTracker } from './bridge/RunTracker'
-import { QUICK_COMMANDS, isGroundBridge, switchboardFor } from '../../shared/bridge'
-import { DockingPanel, FuelVitalsPanel, LocationPanel, QuantumPanel, Tile } from './bridge/BridgePanels'
+import { dash, heading, meters } from './bridge/dash'
+import { isGroundBridge } from '../../shared/bridge'
 import type { UpdaterStatus } from '../../shared/updater'
 
 const Grid = WidthProvider(GridLayout)
@@ -270,56 +269,90 @@ export function App() {
           )}
         </div>
       )}
-      <header className="topbar">
+      <header className="topbar concept-top">
         <div>
           <p className="eyebrow" title={APP_EXPANSION}>{APP_ORG} · {APP_EXPANSION}</p>
           <h1>{APP_NAME}</h1>
         </div>
-        {(config.layoutMode ?? 'curated') !== 'curated' && (
-          <VoiceOrb phase={mark.armed ? 'armed' : voicePhase} compact keyphrase={config.keyphrase} markLabel={mark.label} markRemainingMs={mark.remainingMs} />
-        )}
+        <nav className="concept-tabs">
+          {([
+            ['ship', 'SHIP'],
+            ['nav', 'NAV'],
+            ['scm-flight', 'SCM'],
+            ['mining', 'MINING'],
+            ['salvage', 'SALVAGE'],
+            ['cargo', 'CARGO'],
+            ['on-foot', 'ON-FOOT']
+          ] as Array<[BridgeModeId, string]>).map(([id, label]) => {
+            const active = activeBridgeMode(config, state)
+            const on = id === 'scm-flight' ? active === 'scm-flight' || active === 'scm-combat' : id === 'on-foot' ? active === 'on-foot' || active === 'fps-combat' : active === id
+            return (
+              <button
+                key={id}
+                className={on ? 'on' : ''}
+                onClick={() => void save({ bridgeMode: id, autoSwitchMode: false, layoutMode: config.layoutMode ?? 'curated' })}
+              >
+                {label}
+              </button>
+            )
+          })}
+          {(activeBridgeMode(config, state) === 'scm-flight' || activeBridgeMode(config, state) === 'scm-combat') && (
+            <span className="sub-toggle">
+              <button className={activeBridgeMode(config, state) === 'scm-flight' ? 'on' : ''} onClick={() => void save({ bridgeMode: 'scm-flight', autoSwitchMode: false })}>FLIGHT</button>
+              <button className={activeBridgeMode(config, state) === 'scm-combat' ? 'on' : ''} onClick={() => void save({ bridgeMode: 'scm-combat', autoSwitchMode: false })}>COMBAT</button>
+            </span>
+          )}
+          {(activeBridgeMode(config, state) === 'on-foot' || activeBridgeMode(config, state) === 'fps-combat') && (
+            <span className="sub-toggle">
+              <button className={activeBridgeMode(config, state) === 'on-foot' ? 'on' : ''} onClick={() => void save({ bridgeMode: 'on-foot', autoSwitchMode: false })}>EXPLORE</button>
+              <button className={activeBridgeMode(config, state) === 'fps-combat' ? 'on' : ''} onClick={() => void save({ bridgeMode: 'fps-combat', autoSwitchMode: false })}>FPS</button>
+            </span>
+          )}
+          <button className={config.autoSwitchMode ? 'auto-pill on' : 'auto-pill'} onClick={() => void save({ autoSwitchMode: true })}>AUTO</button>
+          <button className="gear-btn" onClick={() => setPanel('settings')} title="Settings">⚙</button>
+        </nav>
         <div className={`link ${status?.link ?? 'disconnected'}`}>
           <i />
           <div>
             <b>{status?.message ?? 'Starting'}</b>
             <span>
               {' · '}
-              {status?.simulator ? 'Simulator' : `${status?.host}:${status?.port}`} · {status?.framesPerSecond ?? 0} fps · {state?.context ?? '—'}
+              {status?.simulator ? 'Simulator' : `${status?.host}:${status?.port}`} · {status?.framesPerSecond ?? 0} fps
             </span>
           </div>
         </div>
-        <span className={`reflex-pill reflex-${config.reflex?.mode ?? 'off'}`}>{reflexModeLabel(config.reflex?.mode ?? 'off')}</span>
-        {status?.simulator && <span className="sim-pill" title={status.hint ?? 'Simulator Mode'}>SIM</span>}
       </header>
-      <div className="mode-bar bridge-modes">
-          <span>Ship</span>
-          {BRIDGE_MODES.filter((entry) => entry.group === 'ship').map((entry) => (
-            <button
-              key={entry.id}
-              className={activeBridgeMode(config, state) === entry.id ? 'on' : ''}
-              onClick={() => void save({ bridgeMode: entry.id, autoSwitchMode: false, layoutMode: config.layoutMode ?? 'curated' })}
-            >
-              {entry.label}
-            </button>
-          ))}
-          <span>Ground</span>
-          {BRIDGE_MODES.filter((entry) => entry.group === 'ground').map((entry) => (
-            <button
-              key={entry.id}
-              className={activeBridgeMode(config, state) === entry.id ? 'on' : ''}
-              onClick={() => void save({ bridgeMode: entry.id, autoSwitchMode: false })}
-            >
-              {entry.label}
-            </button>
-          ))}
+      <div className="header-strip">
+        <div>
+          <span>{isGroundBridge(activeBridgeMode(config, state)) ? 'SUIT' : 'SHIP'}</span>
+          <b>{isGroundBridge(activeBridgeMode(config, state)) ? (state?.vitals ? 'SUIT CONNECTED' : '—') : dash(state?.vehicle?.name)}</b>
+        </div>
+        <div>
+          <span>LOCATION</span>
+          <b>{dash(state?.vitals?.location)}</b>
+        </div>
+        <div>
+          <span>NAV</span>
+          <b>{dash(state?.quantum?.destination)} {state?.quantum?.remainingDistanceM == null ? '' : `· ${meters(state.quantum.remainingDistanceM)}`}</b>
+        </div>
+        <div>
+          <span>HEADING</span>
+          <b>{heading(state?.flight?.heading)}</b>
+        </div>
+        <div className="header-pages">
+          <button className={panel === 'cockpit' ? 'on' : ''} onClick={() => setPanel('cockpit')}>Cockpit</button>
+          <button className={panel === 'simulator' ? 'on' : ''} onClick={() => setPanel('simulator')}>Simulator</button>
+          <button className={panel === 'settings' ? 'on' : ''} onClick={() => setPanel('settings')}>Settings</button>
+          <button className={panel === 'logs' ? 'on' : ''} onClick={() => setPanel('logs')}>Logs</button>
           <button
             className={(config.layoutMode ?? 'curated') === 'curated' ? 'on' : ''}
             onClick={() => void save({ layoutMode: (config.layoutMode ?? 'curated') === 'curated' ? 'custom' : 'curated' })}
           >
-            {(config.layoutMode ?? 'curated') === 'curated' ? 'Curated Bridge' : 'Custom Grid'}
+            {(config.layoutMode ?? 'curated') === 'curated' ? 'Curated' : 'Grid'}
           </button>
+        </div>
       </div>
-      <header className="topbar topbar-nav">
+      <header className={`topbar topbar-nav ${(config.layoutMode ?? 'curated') === 'curated' && panel === 'cockpit' ? 'compact-hidden' : ''}`}>
         <nav>
           <label className="theme-switch">
             Theme
@@ -411,21 +444,45 @@ export function App() {
                 keyphrase={config.keyphrase}
                 markArmed={mark.armed}
                 reflexMode={config.reflex?.mode ?? 'off'}
+                simulator={Boolean(status?.simulator)}
+                fps={state?.debug?.fps ?? status?.framesPerSecond ?? null}
                 eventLog={eventLog}
+                command={command}
+                onCommandChange={setCommand}
+                onSend={() => {
+                  if (!command.trim()) return
+                  void window.graves.command(command, 'typed').then((result) => {
+                    setLog((prev) => [result.message, ...prev].slice(0, 12))
+                    setCommand('')
+                  })
+                }}
                 onReflex={(mode) => void save({ reflex: { ...config.reflex, mode } })}
                 onTrigger={(action) => void window.graves.trigger(action)}
-                onCommand={(phrase) => void window.graves.command(phrase, 'typed')}
+                onMuteCallout={(message) => muteCalloutFromMessage(message, config, save)}
               />
             ) : (
             <CuratedBridge
               mode={activeBridgeMode(config, state)}
+              state={state}
               voicePhase={mark.armed ? 'armed' : voicePhase}
               keyphrase={config.keyphrase}
               markArmed={mark.armed}
-              markLabel={mark.label}
-              markRemainingMs={mark.remainingMs}
               reflexMode={config.reflex?.mode ?? 'off'}
-              renderPanel={(panelId) => renderBridgePanel(panelId, state, actions, reducedMotion, config, save, eventLog, activeBridgeMode(config, state))}
+              simulator={Boolean(status?.simulator)}
+              fps={state?.debug?.fps ?? status?.framesPerSecond ?? null}
+              eventLog={eventLog}
+              command={command}
+              onCommandChange={setCommand}
+              onSend={() => {
+                if (!command.trim()) return
+                void window.graves.command(command, 'typed').then((result) => {
+                  setLog((prev) => [result.message, ...prev].slice(0, 12))
+                  setCommand('')
+                })
+              }}
+              onTrigger={(action) => void window.graves.trigger(action)}
+              onCommand={(phrase) => void window.graves.command(phrase, 'typed')}
+              onMuteCallout={(message) => muteCalloutFromMessage(message, config, save)}
             />
             )}
             </div>
@@ -978,6 +1035,36 @@ export function App() {
             }}
           />
 
+          <h2>Callouts</h2>
+          <p className="help">Turn individual Netty callouts on or off. High G waits until the load stays above the threshold.</p>
+          <div className="callout-toggles">
+            {(
+              [
+                ['gLoad', 'High G-Load'],
+                ['shields', 'Shields low / critical'],
+                ['hydrogen', 'Hydrogen fuel'],
+                ['quantumFuel', 'Quantum fuel'],
+                ['quantum', 'Quantum transit / arrival'],
+                ['oxygen', 'Oxygen'],
+                ['radiation', 'Radiation'],
+                ['temperature', 'Temperature'],
+                ['health', 'Health / vitals'],
+                ['contract', 'Contract updates'],
+                ['chatter', 'Chatter'],
+                ['hull', 'Hull'],
+                ['missile', 'Missile lock']
+              ] as Array<[keyof CalloutFlags, string]>
+            ).map(([key, label]) => (
+              <label key={key} className="switch">
+                <input
+                  type="checkbox"
+                  checked={config.callouts?.[key] !== false}
+                  onChange={(event) => void save({ callouts: { ...config.callouts, [key]: event.target.checked } })}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
           <h2>Thresholds</h2>
           <div className="sim-grid">
             {(
@@ -1000,11 +1087,32 @@ export function App() {
                 />
               </label>
             ))}
+            <label>
+              G-load cooldown {Math.round((config.thresholds.gCooldownMs ?? 45000) / 1000)}s
+              <input
+                type="range"
+                min={8}
+                max={90}
+                value={Math.round((config.thresholds.gCooldownMs ?? 45000) / 1000)}
+                onChange={(event) => void save({ thresholds: { ...config.thresholds, gCooldownMs: Number(event.target.value) * 1000 } })}
+              />
+            </label>
+            <label>
+              G-load sustain {(config.thresholds.gSustainMs ?? 1500) / 1000}s
+              <input
+                type="range"
+                min={0.5}
+                max={4}
+                step={0.1}
+                value={(config.thresholds.gSustainMs ?? 1500) / 1000}
+                onChange={(event) => void save({ thresholds: { ...config.thresholds, gSustainMs: Number(event.target.value) * 1000 } })}
+              />
+            </label>
           </div>
         </section>
       )}
 
-      <footer className="command-bar">
+      {(config.layoutMode ?? 'curated') !== 'curated' && <footer className="command-bar">
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -1028,7 +1136,7 @@ export function App() {
             <div key={`${index}-${line}`}>{line}</div>
           ))}
         </div>
-      </footer>
+      </footer>}
     </div>
   )
 }
@@ -1058,66 +1166,35 @@ function LearnedPhraseAdder({ onAdd }: { onAdd: (heard: string, command: string)
 }
 
 function activeBridgeMode(config: AppConfig, state: CopilotState | null): BridgeModeId {
-  if (config.autoSwitchMode) return deriveBridgeMode(state)
-  return config.bridgeMode ?? 'scm-flight'
+  return decideBridgeMode(state, {
+    autoSwitch: config.autoSwitchMode,
+    pinnedMode: config.bridgeMode,
+    combatPinned: !config.autoSwitchMode && config.bridgeMode === 'scm-combat',
+    fpsPinned: !config.autoSwitchMode && config.bridgeMode === 'fps-combat'
+  }).mode
 }
 
-function renderBridgePanel(
-  id: string,
-  state: CopilotState | null,
-  actions: TriggerableAction[],
-  reducedMotion: boolean,
+function muteCalloutFromMessage(
+  message: string,
   config: AppConfig,
-  save: (patch: Partial<AppConfig>) => Promise<void>,
-  eventLog: EventLogEntry[],
-  mode: BridgeModeId
-) {
-  if (id === 'voice-feed') {
-    return <div className="bridge-feed">{(eventLog.slice(0, 6).length ? eventLog.slice(0, 6) : [{ at: Date.now(), kind: 'mic' as const, message: 'No voice events yet.' }]).map((entry, index) => <div key={`${entry.at}-${index}`}>{entry.message}</div>)}</div>
-  }
-  if (id === 'fuel') return <FuelVitalsPanel state={state} />
-  if (id === 'quantum') return <QuantumPanel state={state} />
-  if (id === 'location') return <LocationPanel state={state} />
-  if (id === 'command-deck') {
-    return (
-      <div className="command-deck">
-        {QUICK_COMMANDS.map((phrase) => (
-          <button key={phrase} onClick={() => void window.graves.command(phrase, 'typed')}>{phrase}</button>
-        ))}
-      </div>
-    )
-  }
-  if (id === 'run-mining') return <RunTracker kind="mining" />
-  if (id === 'run-salvage') return <RunTracker kind="salvage" />
-  if (id === 'run-cargo') return <RunTracker kind="cargo" />
-  if (id === 'actions') {
-    return (
-      <div className="switchboard compact-board">
-        {switchboardFor(mode).map((entry) => (
-          <button
-            key={entry.label}
-            onClick={() => {
-              if (entry.command) void window.graves.command(entry.command, 'typed')
-              else if (entry.action) void window.graves.trigger(entry.action)
-            }}
-          >
-            {entry.label}
-          </button>
-        ))}
-      </div>
-    )
-  }
-  if (id === 'comms') return <p className="help">ATC and helmet comms are not published on the telemetry stream. Use the ship radio in-game.</p>
-  if (id === 'docking') return <DockingPanel state={state} />
-  if (id === 'mining') return <div className="bridge-tiles"><Tile label="Laser charge" value="unread" tone="off" /><Tile label="Fracture" value="unread" tone="off" /><Tile label="Operator" value={state?.operatorMode ?? 'unread'} /><p className="help">Mining laser charge and fracture are not in the Alpha 5 telemetry stream.</p></div>
-  if (id === 'salvage') return <div className="bridge-tiles"><Tile label="Scraper" value="unread" tone="off" /><Tile label="Operator" value={state?.operatorMode ?? 'unread'} /><p className="help">Salvage scraper telemetry is not in the Alpha 5 stream.</p></div>
-  if (id === 'cargo') return <div className="bridge-tiles"><Tile label="Cargo SCU" value="unread" tone="off" /><Tile label="Contract" value={state?.contract?.title ?? 'None tracked'} /><p className="help">Cargo SCU is not published by Game Telemetry.</p></div>
-  if (id === 'scanner') return <div className="bridge-tiles"><Tile label="Composition" value="unread" tone="off" /><Tile label="Scan mode" value={state?.operatorMode ?? 'unread'} /><p className="help">Scanner composition is not in the telemetry stream.</p></div>
-  if (id === 'threat') return <div className="bridge-tiles"><Tile label="Missile lock" value={state?.annunciators.some((light) => light.id === 'misl' && light.severity === 'warning') ? 'WARNING' : 'Clear'} /><Tile label="Countermeasures" value={state?.weapons ? String(state.weapons.countermeasures.reduce((sum, item) => sum + item.amount, 0)) : 'unread'} /></div>
-  if (id === 'reflex') return <div className="bridge-tiles"><Tile label="Reflex" value={reflexModeLabel(config.reflex?.mode ?? 'off')} /><Tile label="Medpen rule" value={config.reflex?.healthCritical.enabled ? 'Armed' : 'Off'} /></div>
-  if (id === 'oxygen') return <div className="bridge-tiles"><Tile label="Oxygen" value={state?.vitals?.oxygen.ratio !== null && state?.vitals?.oxygen.ratio !== undefined ? `${Math.round(state.vitals.oxygen.ratio * 100)}%` : 'unread'} /><Tile label="Health" value={state?.vitals?.health.ratio !== null && state?.vitals?.health.ratio !== undefined ? `${Math.round(state.vitals.health.ratio * 100)}%` : 'unread'} /></div>
-  if (id === 'loadout') return <p className="help">Inventory is not published by Game Telemetry.</p>
-  return renderModule(id, state, actions, reducedMotion, config, save)
+  save: (patch: Partial<AppConfig>) => Promise<void>
+): void {
+  const category =
+    /G load|G-load|High G/i.test(message) ? 'gLoad'
+      : /shield/i.test(message) ? 'shields'
+        : /hydrogen/i.test(message) ? 'hydrogen'
+          : /quantum fuel/i.test(message) ? 'quantumFuel'
+            : /quantum|jump/i.test(message) ? 'quantum'
+              : /oxygen/i.test(message) ? 'oxygen'
+                : /radiation/i.test(message) ? 'radiation'
+                  : /temperature/i.test(message) ? 'temperature'
+                    : /health|hydration/i.test(message) ? 'health'
+                      : /contract/i.test(message) ? 'contract'
+                        : /hull/i.test(message) ? 'hull'
+                          : /missile/i.test(message) ? 'missile'
+                            : calloutCategory(message)
+  if (!category) return
+  void save({ callouts: { ...config.callouts, [category]: false } })
 }
 
 function renderModule(

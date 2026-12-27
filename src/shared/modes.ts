@@ -1,4 +1,5 @@
 import type { CopilotState } from './types'
+import { normalizeLocomotion, normalizeMasterMode, normalizeOperatorMode } from './master-mode'
 
 export const MASTER_MODES = ['NAVIGATION', 'SCM', 'STEALTH'] as const
 export const OPERATOR_MODES = [
@@ -31,9 +32,11 @@ export type CockpitMode =
 
 export function deriveMode(state: CopilotState | null): CockpitMode {
   if (!state) return 'flight'
-  if (state.locomotion === 'EVA') return 'eva'
-  if (state.context === 'on-foot' || state.locomotion === 'ON_FOOT') return 'on-foot'
-  const operator = state.operatorMode
+  const locomotion = normalizeLocomotion(state.locomotion)
+  const operator = normalizeOperatorMode(state.operatorMode)
+  const master = normalizeMasterMode(state.flight?.masterMode ?? state.flight?.masterModeRaw)
+  if (locomotion === 'EVA') return 'eva'
+  if (state.context === 'on-foot' || locomotion === 'ON_FOOT') return 'on-foot'
   if (operator === 'COMBAT') return 'combat'
   if (operator === 'TURRET' || state.context === 'turret') return 'turret'
   if (operator === 'MISSILE') return 'missile'
@@ -42,17 +45,18 @@ export function deriveMode(state: CopilotState | null): CockpitMode {
   if (operator === 'QUANTUM_NAVIGATION') return 'quantum'
   if (operator === 'REFUEL') return 'refuel'
   if (operator === 'SALVAGE') return 'salvage'
-  if (state.flight?.masterMode === 'STEALTH') return 'stealth'
-  if (state.flight?.masterMode === 'NAVIGATION') return 'nav'
-  if (state.flight?.masterMode === 'SCM') return 'scm'
+  if (master === 'STEALTH') return 'stealth'
+  if (master === 'NAVIGATION') return 'nav'
+  if (master === 'SCM') return 'scm'
   return 'flight'
 }
 
 export function headerModeActive(entry: string, state: CopilotState | null, manualMode: string, autoSwitch: boolean): boolean {
   if (!autoSwitch) return manualMode === entry
-  if (entry === 'nav') return state?.flight?.masterMode === 'NAVIGATION'
-  if (entry === 'scm') return state?.flight?.masterMode === 'SCM'
-  if (entry === 'stealth') return state?.flight?.masterMode === 'STEALTH'
+  const master = normalizeMasterMode(state?.flight?.masterMode ?? state?.flight?.masterModeRaw)
+  if (entry === 'nav') return master === 'NAVIGATION'
+  if (entry === 'scm') return master === 'SCM'
+  if (entry === 'stealth') return master === 'STEALTH'
   if (entry === 'mining') return state?.operatorMode === 'MINING'
   if (entry === 'salvage') return state?.operatorMode === 'SALVAGE'
   if (entry === 'scanning') return state?.operatorMode === 'SCANNING'

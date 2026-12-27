@@ -1,6 +1,6 @@
 export interface EventLogEntry {
   at: number
-  kind: 'mic' | 'parser' | 'audio'
+  kind: 'mic' | 'parser' | 'audio' | 'mode'
   message: string
 }
 

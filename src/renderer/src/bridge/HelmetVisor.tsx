@@ -1,12 +1,8 @@
 import type { CopilotState, ReflexMode, VoicePhase } from '../../../shared/types'
 import type { EventLogEntry } from '../../../shared/event-log'
-import { GROUND_SWITCHBOARDS } from '../../../shared/bridge'
 import { VoiceOrb } from '../components/VoiceOrb'
 import { reflexModeLabel } from '../../../shared/reflex'
-
-function pct(value: number | null | undefined): string {
-  return value === null || value === undefined ? '—' : `${Math.round(value * 100)}%`
-}
+import { dash, heading, meters, pct, topWarning } from './dash'
 
 export function HelmetVisor({
   mode,
@@ -15,10 +11,15 @@ export function HelmetVisor({
   keyphrase,
   markArmed,
   reflexMode,
+  simulator,
+  fps,
   eventLog,
+  command,
+  onCommandChange,
+  onSend,
   onReflex,
   onTrigger,
-  onCommand
+  onMuteCallout
 }: {
   mode: 'on-foot' | 'fps-combat'
   state: CopilotState | null
@@ -26,121 +27,158 @@ export function HelmetVisor({
   keyphrase: string
   markArmed: boolean
   reflexMode: ReflexMode
+  simulator: boolean
+  fps: number | null
   eventLog: EventLogEntry[]
+  command: string
+  onCommandChange: (value: string) => void
+  onSend: () => void
   onReflex: (mode: ReflexMode) => void
   onTrigger: (action: string) => void
-  onCommand: (phrase: string) => void
+  onMuteCallout: (id: string) => void
 }) {
   const vitals = state?.vitals
-  const health = vitals?.health.ratio ?? null
-  const oxygen = vitals?.oxygen.ratio ?? null
-  const contract = state?.contract
   const combat = mode === 'fps-combat'
+  const warning = topWarning(
+    [
+      vitals?.oxygen.ratio != null && vitals.oxygen.ratio <= 0.25 ? 'Oxygen low' : '',
+      vitals?.health.ratio != null && vitals.health.ratio <= 0.4 ? 'Health low' : '',
+      vitals?.radiation != null && vitals.radiation >= 0.4 ? 'Radiation' : ''
+    ].filter(Boolean),
+    null,
+    true
+  )
+  const listen = markArmed ? 'ARMED' : voicePhase === 'listening' ? 'LISTENING' : voicePhase === 'speaking' ? 'SPEAKING' : 'STANDBY'
+
   return (
-    <div className={`helmet-visor ${combat ? 'tactical' : ''}`}>
-      <section className="visor-col">
-        <Gauge label={combat ? 'HEALTH & TRAUMA' : 'HEALTH'} value={health} />
-        <Gauge label="OXYGEN" value={oxygen} />
-        <div className="visor-metrics">
-          <Metric label="Heart" value={vitals?.heartRate == null ? '—' : `${Math.round(vitals.heartRate)} BPM`} />
-          <Metric label="Body temp" value={vitals?.bodyTemp.current == null ? '—' : `${vitals.bodyTemp.current.toFixed(1)} °C`} />
-          <Metric label="Radiation" value={vitals?.radiation == null ? '—' : vitals.radiation.toFixed(2)} />
-          {!combat && <Metric label="G-Load" value={state?.flight?.gCurrent == null && vitals?.gravity == null ? '—' : `${(state?.flight?.gCurrent ?? vitals?.gravity ?? 0).toFixed(1)} G`} />}
+    <div className={`orbit-mfd visor-mfd ${combat ? 'tactical' : ''}`}>
+      <div className="mfd-col left">
+        <section className="mfd-panel suit-vitals">
+          <header>SUIT VITALS</header>
+          <div className="suit-body">
+            <svg viewBox="0 0 80 160" className="suit-silhouette" aria-hidden="true">
+              <circle cx="40" cy="18" r="12" />
+              <path d="M28 34 h24 l8 28 h-10 l-4 50 h-12 l-4-50 h-10 z" />
+              <path d="M22 64 h-10 v36 h8" />
+              <path d="M58 64 h10 v36 h-8" />
+            </svg>
+            <div>
+              <Bar label="Health" value={vitals?.health.ratio ?? null} />
+              <Bar label="Oxygen" value={vitals?.oxygen.ratio ?? null} />
+              <Stat label="Heart" value={vitals?.heartRate == null ? '—' : `${Math.round(vitals.heartRate)} bpm`} />
+              <Stat label="Body temp" value={vitals?.bodyTemp.current == null ? '—' : `${vitals.bodyTemp.current.toFixed(1)}°C`} />
+            </div>
+          </div>
+        </section>
+        <section className="mfd-panel">
+          <header>ENVIRONMENT</header>
+          <div className="stat-grid">
+            <Stat label="Temperature" value={vitals?.externalTemp == null ? '—' : `${vitals.externalTemp.toFixed(1)}°C`} />
+            <Stat label="Radiation" value={vitals?.radiation == null ? '—' : `${vitals.radiation.toFixed(2)}`} />
+            <Stat label="Gravity" value={vitals?.gravity == null ? '—' : `${vitals.gravity.toFixed(2)} G`} />
+            <Stat label="Breathable" value={vitals?.breathable == null ? '—' : vitals.breathable ? 'YES' : 'NO'} />
+          </div>
+        </section>
+        <section className="mfd-panel">
+          <header>EQUIPMENT</header>
+          <div className="equip-grid">
+            <button onClick={() => onTrigger('v_medpen')}>MEDPEN</button>
+            <button onClick={() => onTrigger('v_flashlight')}>FLASHLIGHT</button>
+            <button onClick={() => onTrigger('v_helmet_toggle')}>HELMET</button>
+            <button onClick={() => onTrigger('mobiglas')}>MOBIGLAS</button>
+          </div>
+        </section>
+      </div>
+
+      <div className="mfd-center">
+        <div className="netty-orb-stage">
+          <VoiceOrb phase={markArmed ? 'armed' : voicePhase} keyphrase={keyphrase} forefront={markArmed || voicePhase === 'speaking'} />
+          <b>NETTY</b>
+          <span>VISOR LINK ACTIVE</span>
+          <em>{combat ? 'FPS COMBAT' : 'ON-FOOT'}</em>
+          <small>{listen} · {simulator ? 'SIMULATOR' : 'LIVE'} · {fps == null ? '—' : `${Math.round(fps)} FPS`}</small>
         </div>
-      </section>
-      <section className="visor-center">
-        <div className="visor-core">
-          <VoiceOrb phase={markArmed ? 'armed' : voicePhase} keyphrase={keyphrase} forefront={markArmed || voicePhase === 'speaking' || voicePhase === 'summoned'} />
-          <span className="visor-listen">{voicePhase === 'listening' ? 'Listening' : voicePhase}</span>
-          <b>{combat ? 'FPS Combat' : 'On-Foot'}</b>
-        </div>
-        {combat ? (
-          <div className="visor-card">
-            <span>MEDPEN REFLEX</span>
-            <div className="visor-reflex">
+        {combat && (
+          <section className="mfd-panel">
+            <header>MEDPEN REFLEX</header>
+            <div className="preset-row">
               {(['off', 'confirm', 'auto'] as const).map((entry) => (
-                <button key={entry} className={reflexMode === entry ? 'on' : ''} onClick={() => onReflex(entry)}>{entry.toUpperCase()}</button>
+                <button key={entry} className={reflexMode === entry ? 'on' : ''} onClick={() => onReflex(entry)}>
+                  {reflexModeLabel(entry).replace('REFLEX: ', '')}
+                </button>
               ))}
             </div>
             <button className="visor-medpen" onClick={() => onTrigger('v_medpen')}>USE MEDPEN</button>
-          </div>
-        ) : (
-          <div className="visor-card">
-            <span>ACTIVE CONTRACT</span>
-            <strong>{contract?.title ?? 'No contract tracked'}</strong>
-            <p>{contract?.objective ?? 'Objective appears when a contract is tracked.'}</p>
-            <p>{contract?.objectivesCompleted ?? 0} / {contract?.objectivesTotal ?? 0}</p>
-          </div>
+          </section>
         )}
-        <div className="visor-strip">
-          <Metric label="Location" value={vitals?.location ?? 'Unknown'} />
-          <Metric label="CrimeStat" value={vitals?.crimeStat == null ? '—' : String(vitals.crimeStat)} />
-          {!combat && <Metric label="aUEC" value={vitals?.uec == null ? '—' : vitals.uec.toLocaleString()} />}
-        </div>
-      </section>
-      <section className="visor-col">
-        {combat ? (
-          <div className="visor-card">
-            <span>MISSION OBJECTIVE</span>
-            <strong>{contract?.title ?? 'No contract tracked'}</strong>
-            <p>{contract?.objective ?? 'No objective in the current frame.'}</p>
+        <section className="mfd-panel personal-nav">
+          <header>PERSONAL NAV</header>
+          <div className="compass">
+            <b>{heading(state?.flight?.heading)}</b>
+            <span>{dash(state?.quantum?.destination ?? vitals?.location)}</span>
+            <small>{meters(state?.quantum?.remainingDistanceM)}</small>
           </div>
-        ) : (
-          <div className="visor-card">
-            <span>ITINERARY / ROUTE</span>
-            <strong>{state?.quantum?.destination ?? vitals?.location ?? 'No route set'}</strong>
-          </div>
-        )}
-        <div className="visor-card visor-feed">
-          <span>{combat ? 'TACTICAL ALERTS & VOICE' : 'VOICE & ALERT FEED'}</span>
-          {(eventLog.slice(0, 5).length ? eventLog.slice(0, 5) : [{ at: 0, kind: 'mic' as const, message: 'No voice events yet.' }]).map((entry, index) => (
-            <p key={`${entry.at}-${index}`}>{entry.message}</p>
+        </section>
+      </div>
+
+      <div className="mfd-col right">
+        <section className="mfd-panel">
+          <header>CONTRACT</header>
+          <strong>{state?.contract?.title ?? 'No contract tracked'}</strong>
+          <p>{state?.contract?.objective ?? '—'}</p>
+          <small>{state?.contract?.objectivesCompleted ?? '—'} / {state?.contract?.objectivesTotal ?? '—'}</small>
+        </section>
+        <section className="mfd-panel">
+          <header>SUIT STATUS</header>
+          <Stat label="Locomotion" value={dash(state?.locomotion)} />
+          <Stat label="Location" value={dash(vitals?.location)} />
+          <Stat label="CrimeStat" value={vitals?.crimeStat == null ? '—' : String(vitals.crimeStat)} />
+        </section>
+        <section className="mfd-panel">
+          <header>EVENT / VOICE FEED</header>
+          {(eventLog.slice(0, 6).length ? eventLog.slice(0, 6) : [{ at: 0, kind: 'mic' as const, message: 'No voice events yet.' }]).map((entry, index) => (
+            <div key={`${entry.at}-${index}`} className="feed-row">
+              <span>{entry.message}</span>
+              {/High G|Oxygen|Health|Radiation/i.test(entry.message) ? (
+                <button type="button" onClick={() => onMuteCallout(entry.message)}>Mute this callout</button>
+              ) : null}
+            </div>
           ))}
-        </div>
-        {combat && (
-          <div className="visor-strip">
-            <Metric label="Location" value={vitals?.location ?? 'Unknown'} />
-            <Metric label="CrimeStat" value={vitals?.crimeStat == null ? '—' : String(vitals.crimeStat)} />
-          </div>
-        )}
-      </section>
-      <div className="visor-actions">
-        {GROUND_SWITCHBOARDS[mode].map((button) => (
-          <button
-            key={button.label}
-            onClick={() => {
-              if (button.reflexCycle) {
-                onReflex(reflexMode === 'off' ? 'confirm' : reflexMode === 'confirm' ? 'auto' : 'off')
-                return
-              }
-              if (button.action) onTrigger(button.action)
-              else if (button.command) onCommand(button.command)
-            }}
-          >
-            {button.label === 'REFLEX' ? `REFLEX ${reflexModeLabel(reflexMode).replace('REFLEX: ', '')}` : button.label}
-          </button>
-        ))}
+        </section>
+      </div>
+
+      <div className="mfd-bottom">
+        <div className={`status-pill ${warning.includes('NOMINAL') ? 'ok' : 'warn'}`}>{warning}</div>
+        <form
+          className="command-netty"
+          onSubmit={(event) => {
+            event.preventDefault()
+            onSend()
+          }}
+        >
+          <input value={command} onChange={(event) => onCommandChange(event.target.value)} placeholder="Command Netty..." />
+          <button type="submit">➤</button>
+        </form>
       </div>
     </div>
   )
 }
 
-function Gauge({ label, value }: { label: string; value: number | null }) {
-  const tone = value !== null && value < 0.35 ? 'crit' : value !== null && value < 0.6 ? 'warn' : ''
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className={`visor-gauge ${tone}`}>
+    <div className="mfd-stat">
       <span>{label}</span>
-      <b>{pct(value)}</b>
-      <i style={{ width: `${Math.max(0, Math.min(100, (value ?? 0) * 100))}%` }} />
+      <b>{value}</b>
     </div>
   )
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Bar({ label, value }: { label: string; value: number | null }) {
   return (
-    <div className="visor-metric">
+    <div className="mfd-bar">
       <span>{label}</span>
-      <b>{value}</b>
+      <i><em style={{ width: `${Math.max(0, Math.min(100, (value ?? 0) * 100))}%` }} /></i>
+      <b>{pct(value)}</b>
     </div>
   )
 }

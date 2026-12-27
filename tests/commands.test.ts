@@ -27,8 +27,8 @@ describe('wake keyphrase and command parser', () => {
   })
 
   it('does not treat a different wake word as the configured keyphrase', () => {
-    expect(parseCommand('Nettie, gear down', 'Computer', false)).toMatchObject({ kind: 'unknown' })
     expect(parseCommand('Nettie, gear down', 'Computer', true)).toBeNull()
+    expect(parseCommand('Computer, gear down', 'Nettie', true)).toBeNull()
   })
 
   it('does not toggle landing gear when it is already in the requested state', () => {
@@ -48,6 +48,7 @@ describe('wake keyphrase and command parser', () => {
       lights: true,
       doorsOpen: 'CLOSED',
       masterMode: 'SCM',
+      masterModeRaw: 'SCM',
       masterModeSpooled: true
     }
     expect(shouldTriggerToggle('v_toggle_landing_system', 'on', state)).toBe(false)
