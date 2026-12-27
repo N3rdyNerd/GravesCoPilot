@@ -1,10 +1,12 @@
 import type { CalloutEvent, CalloutFlags, CalloutThresholds, CopilotState, Verbosity } from '../types'
 import { DEFAULT_CALLOUTS, DEFAULT_THRESHOLDS } from '../types'
 import { faceLabel } from '../telemetry/normalize'
+import { ShieldAlertGate } from '../shield-guard'
 
 interface Armed {
   lastSpokenAt: number
   latched: boolean
+  inactiveSince: number | null
 }
 
 export function calloutCategory(id: string): keyof CalloutFlags | null {
@@ -37,6 +39,7 @@ export class CalloutEngine {
   private readonly armed = new Map<string, Armed>()
   private previous: CopilotState | null = null
   private gHighSince: number | null = null
+  private readonly shieldGate = new ShieldAlertGate()
   thresholds: CalloutThresholds
   verbosity: Verbosity
   enabled: CalloutFlags
@@ -64,7 +67,8 @@ export class CalloutEngine {
     const prev = this.previous
 
     const shield = state.shields?.level
-    if (shield !== null && shield !== undefined) {
+    const shieldsLive = this.shieldGate.allow(state, now)
+    if (shieldsLive && shield !== null && shield !== undefined) {
       this.thresholdDown(events, 'shield-50', shield, t.shieldWarn, 0.08, now, false, 'Shields at fifty percent.')
       this.thresholdDown(events, 'shield-25', shield, t.shieldCritical, 0.08, now, true, 'Shields critical.')
       this.edge(events, 'shield-down', shield <= 0.01, now, true, 'Shields down.')
@@ -72,10 +76,12 @@ export class CalloutEngine {
       this.pulse(events, 'shield-restored', restored, now, false, 'Shields restored.')
     }
 
-    state.shields?.faces.forEach((face, index) => {
-      const name = faceLabel(index, state.shields?.faces.length ?? 0)
-      this.edge(events, `face-down-${index}`, face <= 0.01, now, true, `${name} shield face down.`)
-    })
+    if (shieldsLive) {
+      state.shields?.faces.forEach((face, index) => {
+        const name = faceLabel(index, state.shields?.faces.length ?? 0)
+        this.edge(events, `face-down-${index}`, face <= 0.01, now, true, `${name} shield face down.`)
+      })
+    }
 
     const hydrogen = state.fuel?.hydrogen
     if (hydrogen !== null && hydrogen !== undefined) {
@@ -91,9 +97,10 @@ export class CalloutEngine {
 
     const qt = state.quantum
     if (qt) {
-      const spooled = (qt.spoolRatio ?? 0) >= 0.99 && (qt.state === 'ALIGNING' || qt.state === 'IDLE')
-      this.edge(events, 'qt-spooled', Boolean(spooled && (qt.calibrationRatio ?? 0) >= 0.99), now, false, 'Quantum drive spooled.')
-      this.edge(events, 'qt-jump', qt.state === 'TRAVELING', now, false, 'Quantum jump started.')
+      const traveling = qt.state === 'TRAVELING'
+      const spooled = (qt.spoolRatio ?? 0) >= 0.99 && (qt.state === 'ALIGNING' || qt.state === 'IDLE' || traveling)
+      this.edge(events, 'qt-spooled', Boolean(spooled && (qt.calibrationRatio ?? 0) >= 0.99), now, false, 'Quantum drive spooled.', 700)
+      this.edge(events, 'qt-jump', traveling, now, false, 'Quantum jump started.', 700)
     }
 
     const g = state.flight?.gCurrent ?? state.vitals?.gravity
@@ -169,7 +176,7 @@ export class CalloutEngine {
   private slot(id: string): Armed {
     const existing = this.armed.get(id)
     if (existing) return existing
-    const created = { lastSpokenAt: Number.NEGATIVE_INFINITY, latched: false }
+    const created = { lastSpokenAt: Number.NEGATIVE_INFINITY, latched: false, inactiveSince: null }
     this.armed.set(id, created)
     return created
   }
@@ -242,14 +249,28 @@ export class CalloutEngine {
     active: boolean,
     now: number,
     critical: boolean,
-    text: string
+    text: string,
+    holdMs = 0
   ): void {
     const slot = this.slot(id)
-    if (active && !slot.latched) {
-      slot.latched = true
-      this.speak(events, id, now, critical, text)
-    } else if (!active) {
+    if (active) {
+      slot.inactiveSince = null
+      if (!slot.latched) {
+        slot.latched = true
+        this.speak(events, id, now, critical, text)
+      }
+      return
+    }
+    if (!slot.latched) return
+    if (holdMs <= 0) {
       slot.latched = false
+      slot.inactiveSince = null
+      return
+    }
+    if (slot.inactiveSince === null) slot.inactiveSince = now
+    if (now - slot.inactiveSince >= holdMs) {
+      slot.latched = false
+      slot.inactiveSince = null
     }
   }
 

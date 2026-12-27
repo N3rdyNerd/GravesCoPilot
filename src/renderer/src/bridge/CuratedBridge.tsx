@@ -5,6 +5,7 @@ import { QUICK_COMMANDS } from '../../../shared/bridge'
 import { RunTracker } from './RunTracker'
 import { dash, heading, meters, pct, topWarning } from './dash'
 import { balancePower, maxPower } from '../../../shared/power'
+import { powerReadout } from '../../../shared/power-readout'
 import { ArcGauge, CockpitFeed, MfdPanel, PowerTriangle, statePill } from './MfdChrome'
 import { NettyStage } from './NettyStage'
 import { Icon } from './icons'
@@ -50,7 +51,11 @@ export function CuratedBridge({
 }) {
   const flight = state?.flight
   const power = state?.power
-  const allocation = power?.allocation
+  const readout = powerReadout({
+    allocationLive: Boolean(power?.allocationLive),
+    allocation: power?.allocation ?? null,
+    pendingLabel: power?.pendingLabel ?? null
+  })
   const warning = topWarning(state?.warnings, state?.fuel?.hydrogen, false)
   const link = state?.context === 'pilot' || state?.context === 'turret' ? 'SHIP LINK ACTIVE' : 'SHIP LINK STANDBY'
   const listen = markArmed ? 'ARMED' : voicePhase === 'listening' ? 'LISTENING' : voicePhase === 'speaking' ? 'SPEAKING' : 'STANDBY'
@@ -71,12 +76,13 @@ export function CuratedBridge({
         ) : (
           <MfdPanel title="POWER ALLOCATION" icon="power">
             <div className="power-layout">
-              <PowerTriangle weapons={allocation?.weapons ?? null} shields={allocation?.shields ?? null} engines={allocation?.engines ?? null} />
+              <PowerTriangle weapons={readout.weapons} shields={readout.shields} engines={readout.engines} />
               <div className="power-meters">
-                <Meter icon="power" label="Weapons" value={allocation ? allocation.weapons / 100 : null} />
-                <Meter icon="shield" label="Shields" value={allocation ? allocation.shields / 100 : null} />
-                <Meter icon="flight" label="Engines" value={allocation ? allocation.engines / 100 : null} />
+                <Meter icon="power" label="Weapons" value={readout.weapons == null ? null : readout.weapons / 100} />
+                <Meter icon="shield" label="Shields" value={readout.shields == null ? null : readout.shields / 100} />
+                <Meter icon="flight" label="Engines" value={readout.engines == null ? null : readout.engines / 100} />
               </div>
+              {readout.status ? <p className="power-pending">{readout.status}</p> : null}
             </div>
             <div className="preset-row">
               <span className="preset-label">ACTIVE PRESETS</span>

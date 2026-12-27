@@ -25,6 +25,11 @@ export class WhisperMic {
     return this.running
   }
 
+  activeTrackLabel(): string {
+    const track = this.stream?.getAudioTracks()[0]
+    return track?.label || 'System Default'
+  }
+
   async start(
     onUtterance: (samples: Float32Array, sampleRate: number, peak: number) => void,
     options: WhisperMicOptions = {}

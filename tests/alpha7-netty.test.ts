@@ -108,7 +108,8 @@ describe('quantum ETA, On My Mark, chatter, and Netty grammar', () => {
   it('detects an interrupted quantum jump', () => {
     const engine = new QuantumEtaEngine()
     engine.evaluate(traveling(180))
-    const dropped = engine.evaluate(traveling(180, 'IDLE'))
+    engine.evaluate(traveling(180, 'IDLE'), 1_000)
+    const dropped = engine.evaluate(traveling(180, 'IDLE'), 1_800)
     expect(dropped.map((event) => event.id)).toContain('qt-interdicted')
   })
 

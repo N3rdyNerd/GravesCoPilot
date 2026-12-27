@@ -192,6 +192,13 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.10.2
+
+- Quantum callouts fire once per jump. Spool, jump, long-transit, arrival, and interdiction no longer repeat when telemetry flickers, and duplicate lines stay off the cockpit feed.
+- Whisper ignores silence hallucinations and very quiet clips. Netty matches common mishears, Push-to-Talk does not need the wake word, and a missing wake word on a clear command logs a hint. Settings shows the selected mic and a Test mic button.
+- Shield-down callouts and the shields reflex stay quiet in NAV, during quantum spool or travel, and for five seconds after returning to SCM.
+- Power presets call the current engineering assignment actions when the game lists them. The readout no longer shows a commanded split as live telemetry. If nothing changes, the log says the power command was sent but no change was detected.
+
 ### 0.1.0-alpha.10.1
 
 - The Curated Bridge and Helmet Visor now use angled sci-fi frames, panel icons, and a larger Netty orb with rings, ticks, orbits, and a live waveform. Missing telemetry still shows a muted dash.

@@ -1,4 +1,5 @@
 import type { CopilotState, ParsedCommand, ReflexSettings } from './types'
+import { ShieldAlertGate } from './shield-guard'
 
 export const DEFAULT_REFLEX: ReflexSettings = {
   mode: 'off',
@@ -21,6 +22,7 @@ export class ReflexEngine {
   private readonly lastFired = new Map<string, number>()
   private wasTraveling = false
   private lastEta: number | null = null
+  private readonly shieldGate = new ShieldAlertGate()
 
   evaluate(state: CopilotState, settings: ReflexSettings, now = Date.now()): ReflexFire[] {
     if (settings.mode === 'off') {
@@ -41,7 +43,8 @@ export class ReflexEngine {
 
     const shields = state.shields?.level
     const shieldTrip = settings.shieldsLow.threshold ?? 0.3
-    if (settings.shieldsLow.enabled && shields !== null && shields !== undefined && shields < shieldTrip && this.ready('shieldsLow', settings.shieldsLow.cooldownSec, now)) {
+    const shieldsLive = this.shieldGate.allow(state, now)
+    if (shieldsLive && settings.shieldsLow.enabled && shields !== null && shields !== undefined && shields < shieldTrip && this.ready('shieldsLow', settings.shieldsLow.cooldownSec, now)) {
       fires.push({
         id: 'shieldsLow',
         label: 'Max power to shields',
@@ -66,7 +69,7 @@ export class ReflexEngine {
 
     const hull = state.vehicle?.hull
     const hullTrip = settings.hullCritical.threshold ?? 0.25
-    if (settings.hullCritical.enabled && hull !== null && hull !== undefined && hull < hullTrip && this.ready('hullCritical', settings.hullCritical.cooldownSec, now)) {
+    if (shieldsLive && settings.hullCritical.enabled && hull !== null && hull !== undefined && hull < hullTrip && this.ready('hullCritical', settings.hullCritical.cooldownSec, now)) {
       fires.push({
         id: 'hullCritical',
         label: 'Hull critical, max shields',

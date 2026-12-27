@@ -28,6 +28,7 @@ const api = {
     ipcRenderer.invoke('telemetry:operator', mode),
   setPower: (allocation: { weapons: number; shields: number; engines: number }): Promise<{ ok: boolean; message: string }> =>
     ipcRenderer.invoke('telemetry:power', allocation),
+  testPowerKeybind: (slot: string): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('telemetry:power-keybind', slot),
   restartSpeech: (): Promise<{ state: string; message: string }> => ipcRenderer.invoke('voice:restart'),
   getSpeechStatus: (): Promise<{ state: string; message: string }> => ipcRenderer.invoke('voice:speech'),
   getEventLog: (): Promise<import('../shared/event-log').EventLogEntry[]> => ipcRenderer.invoke('voice:log'),
@@ -57,8 +58,8 @@ const api = {
     ipcRenderer.invoke('whisper:status'),
   ensureWhisper: (): Promise<{ ready: boolean; downloading: boolean; progress: number; message: string }> =>
     ipcRenderer.invoke('whisper:ensure'),
-  transcribeWhisper: (samples: Float32Array, sampleRate: number, peak?: number): Promise<string> =>
-    ipcRenderer.invoke('whisper:transcribe', { samples, sampleRate, peak }),
+  transcribeWhisper: (samples: Float32Array, sampleRate: number, peak?: number, ptt?: boolean): Promise<string> =>
+    ipcRenderer.invoke('whisper:transcribe', { samples, sampleRate, peak, ptt }),
   onWhisperStatus: (handler: (status: { ready: boolean; downloading: boolean; progress: number; message: string }) => void) =>
     subscribe('whisper:status', handler),
   onWhisperListen: (handler: (listening: boolean) => void) => subscribe('voice:whisper-listen', handler),

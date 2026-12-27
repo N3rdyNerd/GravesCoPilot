@@ -814,6 +814,7 @@ html:has(body.overlay-body),
 .mfd-bar.crit em { background: var(--red); }
 .mfd-bar.warn b { color: var(--amber); }
 .mfd-bar.crit b { color: var(--red); }
+.power-pending { margin: 6px 0 0; color: var(--amber); font-size: 12px; letter-spacing: 0.04em; }
 .power-layout { display: grid; grid-template-columns: 196px 1fr; gap: 14px; align-items: center; }
 .power-meters { min-width: 0; }
 .power-tri { width: 196px; height: 176px; }

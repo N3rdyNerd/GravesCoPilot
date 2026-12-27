@@ -217,6 +217,7 @@ export interface PowerState {
   lifeSupport?: boolean | null
   allocation: { weapons: number; shields: number; engines: number }
   allocationLive: boolean
+  pendingLabel?: string | null
 }
 
 export interface TriggerableAction {
@@ -301,6 +302,8 @@ export interface AppConfig {
   bridgeMode: BridgeModeId
   whisperThreads: WhisperThreadPreset
   listenMode: ListenMode
+  commandWithoutWake: boolean
+  powerKeybinds: import('./keybinds').PowerKeybinds
 }
 
 export interface ItineraryStop {
@@ -421,5 +424,5 @@ export const DEFAULT_THRESHOLDS: CalloutThresholds = {
   tempLow: 5,
   tempHigh: 40,
   arrivingSoonSeconds: 15,
-  cooldownMs: 8000
+  cooldownMs: 30000
 }

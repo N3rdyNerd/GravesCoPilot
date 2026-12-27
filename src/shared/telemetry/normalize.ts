@@ -198,7 +198,7 @@ function powerOf(vehicleState: Rec | null, previous: PowerState | null): PowerSt
           shields: Number(allocation.shields ?? 33),
           engines: Number(allocation.engines ?? 34)
         }
-      : previous?.allocation ?? { ...BALANCED_POWER },
+      : { ...BALANCED_POWER },
     allocationLive: Boolean(allocation)
   }
 }
@@ -276,7 +276,8 @@ function annunciatorsOf(vehicleState: Rec | null): AnnunciatorView[] {
 function warningsOf(state: CopilotState): string[] {
   const warnings: string[] = []
   const shield = state.shields?.level
-  if (shield !== null && shield !== undefined && shield <= 0.01) warnings.push('Shields down')
+  const navOrJump = state.flight?.masterMode === 'NAVIGATION' || state.quantum?.state === 'TRAVELING' || state.quantum?.state === 'ALIGNING'
+  if (!navOrJump && shield !== null && shield !== undefined && shield <= 0.01) warnings.push('Shields down')
   if (state.fuel?.hydrogen !== null && state.fuel?.hydrogen !== undefined && state.fuel.hydrogen <= 0.25) {
     warnings.push('Low hydrogen')
   }

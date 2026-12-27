@@ -6,7 +6,6 @@ import { ensureTrackerModules } from '../shared/layouts'
 import { parseItinerary, emptyItinerary } from '../shared/itinerary'
 import { isThemeId } from '../shared/themes'
 import { DEFAULT_REFLEX } from '../shared/reflex'
-import { DEFAULT_VAD_THRESHOLD } from '../shared/vad'
 import { DEFAULT_CALLOUTS, type AppConfig, type BridgeModeId, type CalloutFlags, type LearnedPhrase, type ReflexSettings } from '../shared/types'
 
 export class ConfigStore {
@@ -70,12 +69,14 @@ export class ConfigStore {
         learnedPhrases: Array.isArray(parsed.learnedPhrases) ? parsed.learnedPhrases.filter(isLearned) : [],
         reflex: mergeReflex(DEFAULT_REFLEX, parsed.reflex),
         micDeviceId: typeof parsed.micDeviceId === 'string' ? parsed.micDeviceId : '',
-        vadThreshold: clamp(parsed.vadThreshold, 0.002, 0.05, DEFAULT_VAD_THRESHOLD),
+        vadThreshold: migrateVad(parsed.vadThreshold, base.vadThreshold),
         layoutMode: parsed.layoutMode === 'custom' ? 'custom' : 'curated',
         bridgeMode: isBridgeMode(parsed.bridgeMode) ? parsed.bridgeMode : base.bridgeMode,
         autoSwitchMode: parsed.callouts ? parsed.autoSwitchMode !== false : true,
         whisperThreads: parsed.whisperThreads === 1 || parsed.whisperThreads === 4 ? parsed.whisperThreads : 2,
-        listenMode: parsed.listenMode === 'ptt' ? 'ptt' : 'vad'
+        listenMode: parsed.listenMode === 'ptt' ? 'ptt' : 'vad',
+        commandWithoutWake: Boolean(parsed.commandWithoutWake),
+        powerKeybinds: { ...base.powerKeybinds, ...(parsed.powerKeybinds ?? {}) }
       }
     } catch {
       return defaultConfig()
@@ -115,7 +116,13 @@ function migrateThresholds(base: AppConfig['thresholds'], parsed?: Partial<AppCo
   if (parsed?.gWarn === 6) next.gWarn = 10
   if (typeof parsed?.gCooldownMs !== 'number') next.gCooldownMs = base.gCooldownMs
   if (typeof parsed?.gSustainMs !== 'number') next.gSustainMs = base.gSustainMs
+  if (parsed?.cooldownMs === 8000) next.cooldownMs = base.cooldownMs
   return next
+}
+
+function migrateVad(value: unknown, fallback: number): number {
+  if (value === 0.006) return fallback
+  return clamp(value, 0.002, 0.05, fallback)
 }
 
 function isLearned(value: unknown): value is LearnedPhrase {

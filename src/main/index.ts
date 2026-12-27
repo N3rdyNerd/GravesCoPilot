@@ -27,6 +27,7 @@ import { CommandDedupe } from '../shared/command-dedupe'
 import { WhisperEngine } from './whisper'
 import { resolveSpeechEngine } from '../shared/speech-engine'
 import { formatWhisperCapture, formatWhisperEmpty, formatWhisperError, measure } from '../shared/vad'
+import { isWhisperHallucination, shouldSkipQuietClip } from '../shared/whisper-hallucination'
 import { pcmFromIpc } from '../shared/speech-engine'
 import { AppUpdater } from './updater'
 
@@ -191,10 +192,10 @@ function matchesHotkey(hotkey: string, input: { key: string; code: string; contr
   return pressed === key || code === key || code === `key${key}` || code === `f${key.replace('f', '')}`
 }
 
-function handleHeard(text: string): void {
+function handleHeard(text: string, heldPtt = pttDown): void {
   const config = store.get()
-  const source = pttDown ? 'ptt' : 'speech'
-  if (!pttDown && (config.triggerMode === 'ptt' || config.listenMode === 'ptt')) return
+  const source = heldPtt ? 'ptt' : 'speech'
+  if (!heldPtt && (config.triggerMode === 'ptt' || config.listenMode === 'ptt')) return
   if (!commandDedupe.accept(text)) {
     recordLog('parser', `${text} → ignored duplicate utterance`)
     return
@@ -287,6 +288,9 @@ function bindIpc(): void {
   ipcMain.handle('telemetry:power', (_event, allocation: { weapons: number; shields: number; engines: number }) =>
     telemetry.setAllocation(allocation)
   )
+  ipcMain.handle('telemetry:power-keybind', (_event, slot: 'shieldsMax' | 'weaponsMax' | 'enginesMax' | 'reset') =>
+    telemetry.testPowerKeybind(slot)
+  )
   ipcMain.handle('telemetry:reconnect', () => telemetry.start())
   ipcMain.handle('voice:command', async (_event, payload: { text: string; source: 'speech' | 'typed' | 'ptt' }) => {
     broadcast('voice:phase', 'triggered' satisfies VoicePhase)
@@ -374,19 +378,28 @@ function bindIpc(): void {
     }
   })
   ipcMain.handle('whisper:listen', () => whisperListening)
-  ipcMain.handle('whisper:transcribe', async (_event, payload: { samples: Float32Array | number[]; sampleRate: number; peak?: number }) => {
+  ipcMain.handle('whisper:transcribe', async (_event, payload: { samples: Float32Array | number[]; sampleRate: number; peak?: number; ptt?: boolean }) => {
     const samples = pcmFromIpc(payload.samples)
-    const peak = typeof payload.peak === 'number' ? payload.peak : measure(samples).peak
+    const level = measure(samples)
+    const peak = typeof payload.peak === 'number' ? payload.peak : level.peak
     const seconds = payload.sampleRate > 0 ? samples.length / payload.sampleRate : 0
     recordLog('mic', formatWhisperCapture(seconds, peak))
+    if (shouldSkipQuietClip({ peak, rms: level.rms })) {
+      recordLog('mic', `skipped quiet clip (peak ${peak.toFixed(2)}, rms ${level.rms.toFixed(3)})`)
+      return ''
+    }
     try {
       const text = await whisper.transcribe(samples, payload.sampleRate)
       if (!text) {
         recordLog('mic', formatWhisperEmpty())
         return text
       }
+      if (isWhisperHallucination(text, { peak, seconds })) {
+        recordLog('mic', `ignored hallucination "${text}"`)
+        return ''
+      }
       recordLog('mic', `heard "${text}" · whisper`)
-      handleHeard(text)
+      handleHeard(text, Boolean(payload.ptt) || pttDown)
       return text
     } catch (error) {
       recordLog('mic', formatWhisperError(error))
@@ -427,6 +440,12 @@ app.whenReady().then(() => {
     recordLog('parser', `⚠ ${event.text}`)
     broadcast('voice:callout', event)
     broadcast('voice:phase', 'speaking' satisfies VoicePhase)
+  })
+  telemetry.on('callout-dropped', (event: { id: string }) => {
+    recordLog('parser', `dropped duplicate callout ${event.id}`)
+  })
+  telemetry.on('power-unconfirmed', (label: string) => {
+    recordLog('parser', `Power command sent but no change detected - check keybinds · ${label}`)
   })
   telemetry.on('reflex', (payload: { id: string; mode: string; label: string; phase: string }) => {
     recordLog('parser', `Reflex ${payload.phase} · ${payload.id} · ${payload.label} · ${payload.mode}`)

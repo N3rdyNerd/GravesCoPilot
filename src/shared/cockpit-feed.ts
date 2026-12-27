@@ -22,6 +22,7 @@ const HIDDEN = [
   /raw masterMode=/i,
   /→ .+ clip /i,
   /dropped: Netty already speaking/i,
+  /dropped duplicate callout/i,
   /skipped: no clip/i,
   /Windows speech recognition/i,
   /^Mode .+ · /i,

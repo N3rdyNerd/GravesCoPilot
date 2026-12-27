@@ -4,9 +4,14 @@ import { operatorModeForLabel, parseCommand, resolveActionName, shouldTriggerTog
 import { ChatterEngine } from '../shared/chatter'
 import { isMarkCancel, isMarkExecute, markExpired, type ArmedMark } from '../shared/on-my-mark'
 import { QuantumEtaEngine } from '../shared/quantum-eta'
+import { CalloutDeduper } from '../shared/callout-dedupe'
+import { highConfidenceCommand, ignoredWakeHint, utteranceRequiresWake } from '../shared/voice-intent'
 import { ReflexEngine } from '../shared/reflex'
 import type { ParsedCommand } from '../shared/types'
 import { balancePower, giveRemaining, halfPower, maxPower, setShare, type PowerAllocation, type PowerIntent } from '../shared/power'
+import { powerIntentLabel, resolvePowerAction } from '../shared/power-actions'
+import { DEFAULT_POWER_KEYBINDS, keybindForIntent, type PowerKeybinds } from '../shared/keybinds'
+import { sendScanKey } from './scan-keys'
 import { emptyState, normalizeFrame } from '../shared/telemetry/normalize'
 import { decideBridgeMode } from '../shared/bridge'
 import { filterCallouts } from '../shared/copilot/callouts'
@@ -35,7 +40,9 @@ export class TelemetryService extends EventEmitter {
   private callouts: CalloutEngine
   private lastContract: unknown = null
   private commandedAllocation: PowerAllocation = balancePower()
+  private pendingPower: { label: string; sentAt: number; shields: number | null } | null = null
   private quantumEta = new QuantumEtaEngine()
+  private calloutDeduper: CalloutDeduper
   private chatter = new ChatterEngine()
   private armed: ArmedMark | null = null
   private armedCommand: ParsedCommand | null = null
@@ -48,6 +55,7 @@ export class TelemetryService extends EventEmitter {
     super()
     this.config = config
     this.callouts = new CalloutEngine(config.thresholds, config.verbosity, config.callouts)
+    this.calloutDeduper = new CalloutDeduper(config.thresholds.cooldownMs)
     this.status = this.makeStatus(config.simulator ? 'simulator' : 'disconnected', config.simulator ? 'Simulator Mode' : 'Not connected')
   }
 
@@ -63,6 +71,7 @@ export class TelemetryService extends EventEmitter {
       config.passphrase !== this.config.passphrase
     this.config = config
     this.callouts.thresholds = config.thresholds
+    this.calloutDeduper.setCooldown(config.thresholds.cooldownMs)
     this.callouts.verbosity = config.verbosity
     this.callouts.enabled = config.callouts
     this.chatter.setMuted(config.chatterMuted)
@@ -88,6 +97,7 @@ export class TelemetryService extends EventEmitter {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
     this.clearMark()
     this.quantumEta.reset()
+    this.calloutDeduper.reset()
     this.simTimer = null
     this.reconnectTimer = null
     this.client?.close()
@@ -126,23 +136,55 @@ export class TelemetryService extends EventEmitter {
     else if (intent.system && intent.kind === 'half') next = halfPower(intent.system)
     else if (intent.system && intent.kind === 'percent') next = setShare(current, intent.system, intent.percent ?? 50)
     else if (intent.system && intent.kind === 'remaining') next = giveRemaining(current, intent.system)
-    return this.setAllocation(next, intent)
+    return this.setAllocation(next, intent ?? inferPowerIntent(next))
+  }
+
+  private notePendingPower(label: string): void {
+    this.pendingPower = { label, sentAt: Date.now(), shields: this.state.shields?.level ?? null }
+    this.emit('power-pending', label)
+  }
+
+  private checkPendingPower(now: number): void {
+    if (!this.pendingPower || now - this.pendingPower.sentAt < 2000) return
+    const shields = this.state.shields?.level ?? null
+    const changed = this.state.power?.allocationLive || (shields !== null && this.pendingPower.shields !== null && Math.abs(shields - this.pendingPower.shields) > 0.02)
+    if (!changed) this.emit('power-unconfirmed', this.pendingPower.label)
+    this.pendingPower = null
+  }
+
+  pendingPowerLabel(): string | null {
+    return this.pendingPower?.label ?? null
   }
 
   async setAllocation(next: PowerAllocation, intent?: PowerIntent): Promise<{ ok: boolean; message: string }> {
-    this.commandedAllocation = next
     if (this.config.simulator) {
       this.simulator.setAllocation(next.weapons, next.shields, next.engines)
+      this.commandedAllocation = next
       return { ok: true, message: `Power ${next.weapons}/${next.shields}/${next.engines}` }
     }
+    const label = powerIntentLabel(intent)
     const action = resolvePowerAction(intent, this.actions)
-    if (!action) {
-      return {
-        ok: true,
-        message: 'Star Citizen 5.0 telemetry does not report power pips. Allocation is shown locally; no matching TriggerGameAction was listed.'
-      }
+    if (action) {
+      const result = await this.trigger(action)
+      this.notePendingPower(label)
+      return result.ok ? { ok: true, message: `Sent: ${label} (unconfirmed)` } : result
     }
-    return this.trigger(action)
+    const bind = keybindForIntent(intent, this.config.powerKeybinds ?? DEFAULT_POWER_KEYBINDS)
+    if (bind) {
+      const sent = await sendScanKey(bind)
+      if (sent.ok) this.notePendingPower(label)
+      return sent.ok ? { ok: true, message: `Sent: ${label} (unconfirmed)` } : sent
+    }
+    return {
+      ok: false,
+      message: 'Power allocation is unsupported: the game did not list a matching action, and no keybind is set.'
+    }
+  }
+
+  async testPowerKeybind(slot: keyof PowerKeybinds): Promise<{ ok: boolean; message: string }> {
+    const bind = (this.config.powerKeybinds ?? DEFAULT_POWER_KEYBINDS)[slot]
+    if (!bind) return { ok: false, message: 'Set a keybind first.' }
+    return sendScanKey(bind)
   }
 
   async trigger(actionName: string): Promise<{ ok: boolean; message: string }> {
@@ -178,13 +220,24 @@ export class TelemetryService extends EventEmitter {
       }
     }
 
-    const requireKeyphrase = source === 'speech' && this.config.triggerMode !== 'ptt' && !this.armed
+    const requireKeyphrase = utteranceRequiresWake(source, this.config) && !this.armed
     const effective = parseCommand(text, this.config.keyphrase, requireKeyphrase, {
       armed: Boolean(this.armed),
       learnedPhrases: this.config.learnedPhrases
     })
 
-    if (!effective) return { message: 'Ignored: keyphrase not heard.' }
+    if (!effective) {
+      const hint = ignoredWakeHint(text, this.config.keyphrase)
+      return { message: hint ?? 'Ignored: keyphrase not heard.' }
+    }
+    if (
+      source === 'speech' &&
+      this.config.commandWithoutWake &&
+      parseCommand(text, this.config.keyphrase, true) === null &&
+      (effective.kind === 'unknown' || !highConfidenceCommand(text, this.config.keyphrase))
+    ) {
+      return { message: 'Ignored: keyphrase not heard.' }
+    }
     if (effective.kind === 'unknown') {
       const spoken = effective.suggestion ? `Did you mean ${effective.suggestion}?` : 'Command not recognized.'
       this.emit('speak', { text: spoken, soundEvent: 'command_unknown' })
@@ -384,14 +437,13 @@ export class TelemetryService extends EventEmitter {
 
   private ingest(frame: unknown): void {
     this.state = normalizeFrame(frame, this.state)
-    if (this.state.power && !this.state.power.allocationLive) {
-      this.state = {
-        ...this.state,
-        power: { ...this.state.power, allocation: this.commandedAllocation, allocationLive: false }
-      }
-    } else if (this.state.power?.allocationLive) {
+    if (this.state.power?.allocationLive) {
       this.commandedAllocation = this.state.power.allocation
+      if (this.pendingPower) this.pendingPower = null
+    } else if (this.state.power && this.pendingPower) {
+      this.state = { ...this.state, power: { ...this.state.power, pendingLabel: this.pendingPower.label } }
     }
+    this.checkPendingPower(Date.now())
     this.frames += 1
     const now = Date.now()
     if (now - this.fpsWindow >= 1000) {
@@ -411,10 +463,14 @@ export class TelemetryService extends EventEmitter {
     this.logModeDecision()
 
     if (this.config.calloutsEnabled) {
-      const events = filterCallouts(
-        [...this.callouts.evaluate(this.state, now), ...this.quantumEta.evaluate(this.state)],
+      const raw = filterCallouts(
+        [...this.callouts.evaluate(this.state, now), ...this.quantumEta.evaluate(this.state, now)],
         this.config.callouts
       )
+      const events = this.calloutDeduper.filter(raw, now)
+      for (const event of this.calloutDeduper.dropped) {
+        this.emit('callout-dropped', event)
+      }
       for (const event of events) {
         this.chatter.noteAlert(now)
         this.emit('callout', event)
@@ -472,6 +528,14 @@ export class TelemetryService extends EventEmitter {
   }
 }
 
+function inferPowerIntent(allocation: PowerAllocation): PowerIntent | undefined {
+  if (allocation.shields >= 99) return { kind: 'max', system: 'shields' }
+  if (allocation.weapons >= 99) return { kind: 'max', system: 'weapons' }
+  if (allocation.engines >= 99) return { kind: 'max', system: 'engines' }
+  if (allocation.weapons === 33 && allocation.shields === 33) return { kind: 'balance' }
+  return undefined
+}
+
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -479,17 +543,6 @@ function wait(ms: number): Promise<void> {
 function nextStopSpeech(itinerary: { stops: Array<{ name: string; done: boolean }>; activeIndex: number }): string {
   const stop = itinerary.stops[itinerary.activeIndex]
   return stop ? `Next stop: ${stop.name}.` : 'No itinerary stop is active.'
-}
-
-function resolvePowerAction(intent: PowerIntent | undefined, actions: TriggerableAction[]): string | null {
-  if (!intent) return null
-  const names = actions.map((action) => action.actionName)
-  const pick = (pattern: RegExp) => names.find((name) => pattern.test(name)) ?? null
-  if (intent.kind === 'balance') return pick(/power.*(reset|balance|equal)/i)
-  if (intent.system === 'shields' && intent.kind === 'max') return pick(/power.*(shield).*(max|all|full)|shield.*power/i)
-  if (intent.system === 'engines' && intent.kind === 'max') return pick(/power.*(engine|thrust).*(max|all|full)/i)
-  if (intent.system === 'weapons' && intent.kind === 'max') return pick(/power.*(weapon).*(max|all|full)/i)
-  return pick(/power.*(pip|alloc|preset|focus)/i)
 }
 
 export type { CalloutEvent }

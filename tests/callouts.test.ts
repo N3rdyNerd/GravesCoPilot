@@ -23,7 +23,7 @@ describe('callout threshold engine', () => {
     expect(spam.map((event) => event.id)).not.toContain('shield-50')
 
     engine.evaluate(ship({ shields: { level: 0.7, faces: [0.7, 1, 1, 1], hitFace: null } }), 2000)
-    const again = engine.evaluate(ship({ shields: { level: 0.4, faces: [0.4, 1, 1, 1], hitFace: 0 } }), 12000)
+    const again = engine.evaluate(ship({ shields: { level: 0.4, faces: [0.4, 1, 1, 1], hitFace: 0 } }), 42000)
     expect(again.map((event) => event.id)).toContain('shield-50')
   })
 

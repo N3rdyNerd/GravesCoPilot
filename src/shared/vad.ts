@@ -1,4 +1,4 @@
-export const DEFAULT_VAD_THRESHOLD = 0.006
+export const DEFAULT_VAD_THRESHOLD = 0.01
 
 export interface VadDecision {
   speaking: boolean

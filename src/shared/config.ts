@@ -2,6 +2,7 @@ import { DEFAULT_LAYOUTS, cloneLayouts } from './layouts'
 import { emptyItinerary } from './itinerary'
 import { DEFAULT_REFLEX } from './reflex'
 import { DEFAULT_VAD_THRESHOLD } from './vad'
+import { DEFAULT_POWER_KEYBINDS } from './keybinds'
 import { DEFAULT_CALLOUTS, DEFAULT_THRESHOLDS, type AppConfig } from './types'
 
 export function defaultConfig(): AppConfig {
@@ -53,6 +54,8 @@ export function defaultConfig(): AppConfig {
     layoutMode: 'curated',
     bridgeMode: 'ship',
     whisperThreads: 2,
-    listenMode: 'vad'
+    listenMode: 'vad',
+    commandWithoutWake: false,
+    powerKeybinds: { ...DEFAULT_POWER_KEYBINDS }
   }
 }

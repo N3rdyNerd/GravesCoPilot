@@ -16,9 +16,9 @@ function tone(rms: number, length = 2048): Float32Array {
 }
 
 describe('alpha.8.1 whisper mic capture', () => {
-  it('detects low-level headset speech around 0.008 RMS', () => {
+  it('detects headset speech above the quiet-clip floor', () => {
     const vad = new SpeechVad(DEFAULT_VAD_THRESHOLD)
-    const speech = tone(0.008)
+    const speech = tone(0.02)
     let speaking = false
     for (let i = 0; i < 8; i += 1) speaking = vad.push(speech, 48000).speaking || speaking
     expect(speaking).toBe(true)
@@ -26,6 +26,14 @@ describe('alpha.8.1 whisper mic capture', () => {
     const silence = new Float32Array(2048)
     for (let i = 0; i < 20; i += 1) ended = vad.push(silence, 48000).ended || ended
     expect(ended).toBe(true)
+  })
+
+  it('ignores near-silent frames at the default VAD threshold', () => {
+    const vad = new SpeechVad(DEFAULT_VAD_THRESHOLD)
+    const quiet = tone(0.004)
+    let speaking = false
+    for (let i = 0; i < 8; i += 1) speaking = vad.push(quiet, 48000).speaking || speaking
+    expect(speaking).toBe(false)
   })
 
   it('resamples microphone audio to 16 kHz mono', () => {

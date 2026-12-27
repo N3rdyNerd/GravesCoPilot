@@ -154,7 +154,10 @@ export function App() {
         void syncWhisperMic(listening, whisperMic.current, () => window.graves.getConfig(), setMicLevel)
       }),
       window.graves.onUpdaterStatus(setUpdaterStatus),
-      window.graves.onPtt(setPttHeld)
+      window.graves.onPtt((down) => {
+        pttIsDown = down
+        setPttHeld(down)
+      })
     ]
     const loadVoices = () => setVoices(window.speechSynthesis.getVoices())
     loadVoices()
@@ -877,6 +880,9 @@ export function App() {
               ))}
             </select>
           </label>
+          <p className="help">
+            Selected input: {micDevices.find((device) => device.deviceId === config.micDeviceId)?.label || 'System Default'}
+          </p>
           <label>
             Mic Sensitivity / VAD Threshold {(config.vadThreshold ?? 0.006).toFixed(3)}
             <input
@@ -905,7 +911,7 @@ export function App() {
               })
             }}
           >
-            Test Whisper (3s)
+            Test mic
           </button>
           {whisperTest && <p className="help">{whisperTest}</p>}
 
@@ -1013,6 +1019,12 @@ export function App() {
               <option value="both">Both</option>
             </select>
           </label>
+          <Toggle
+            label="Command mode without wake word"
+            value={Boolean(config.commandWithoutWake)}
+            onChange={(commandWithoutWake) => void save({ commandWithoutWake })}
+          />
+          <p className="help">Off by default. When on, a clear command such as “landing gear down” works without saying Netty. Keep this off if game or Discord audio reaches the mic.</p>
           <label>
             Push-to-talk hotkey
             <input value={config.pttHotkey} onChange={(event) => void save({ pttHotkey: event.target.value })} />
@@ -1085,6 +1097,25 @@ export function App() {
               void save({ learnedPhrases: next })
             }}
           />
+
+          <h2>Power keybinds</h2>
+          <p className="help">Used only when the game does not list a matching power action. Test sends a hardware scan code with a short hold.</p>
+          {([
+            ['shieldsMax', 'Max shields'],
+            ['weaponsMax', 'Max weapons'],
+            ['enginesMax', 'Max engines'],
+            ['reset', 'Reset power']
+          ] as Array<[keyof NonNullable<AppConfig['powerKeybinds']>, string]>).map(([slot, label]) => (
+            <label key={slot}>
+              {label}
+              <input
+                value={config.powerKeybinds?.[slot] ?? ''}
+                onChange={(event) => void save({ powerKeybinds: { ...config.powerKeybinds, [slot]: event.target.value } })}
+                placeholder="e.g. f7"
+              />
+              <button type="button" onClick={() => void window.graves.testPowerKeybind(slot)}>Test keybind</button>
+            </label>
+          ))}
 
           <h2>Callouts</h2>
           <p className="help">Turn individual Netty callouts on or off. High G waits until the load stays above the threshold.</p>
@@ -1299,6 +1330,7 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
 }
 
 let lastMicLevelAt = 0
+let pttIsDown = false
 
 async function syncWhisperMic(
   listening: boolean,
@@ -1315,7 +1347,7 @@ async function syncWhisperMic(
   try {
     await mic.start(
       (samples, sampleRate, peak) => {
-        void window.graves.transcribeWhisper(samples, sampleRate, peak).catch((error: unknown) => {
+        void window.graves.transcribeWhisper(samples, sampleRate, peak, pttIsDown).catch((error: unknown) => {
           void window.graves.addEventLog('mic', `whisper error: ${error instanceof Error ? error.message : 'transcription failed'}`)
         })
       },
@@ -1330,7 +1362,8 @@ async function syncWhisperMic(
         }
       }
     )
-    void window.graves.addEventLog('mic', 'whisper mic open')
+    const track = mic.activeTrackLabel()
+    void window.graves.addEventLog('mic', `whisper mic open · ${track}`)
   } catch (error) {
     void window.graves.addEventLog('mic', `whisper error: ${error instanceof Error ? error.message : 'microphone unavailable'}`)
   }

@@ -1,10 +1,16 @@
 import { balancePower, halfPower, maxPower, pipCount, setShare, type PowerSystem } from '../../../shared/power'
 import type { CopilotState } from '../../../shared/types'
+import { powerReadout } from '../../../shared/power-readout'
 
 export function PowerModule({ state }: { state: CopilotState }) {
   const power = state.power
   if (!power) return <p className="empty">Power telemetry appears while you are in a ship seat.</p>
-  const allocation = power.allocation
+  const readout = powerReadout({
+    allocationLive: power.allocationLive,
+    allocation: power.allocation,
+    pendingLabel: power.pendingLabel ?? null
+  })
+  const allocation = power.allocationLive ? power.allocation : { weapons: 0, shields: 0, engines: 0 }
 
   const apply = (next: { weapons: number; shields: number; engines: number }) => {
     void window.graves.setPower(next)
@@ -31,7 +37,7 @@ export function PowerModule({ state }: { state: CopilotState }) {
               />
             ))}
           </div>
-          <b>{allocation[system]}%</b>
+          <b>{readout[system] == null ? '—' : `${readout[system]}%`}</b>
         </div>
       ))}
       <div className="preset-row">
@@ -41,8 +47,9 @@ export function PowerModule({ state }: { state: CopilotState }) {
         <button onClick={() => apply(halfPower('shields'))}>50% SHLD</button>
         <button onClick={() => apply(balancePower())}>BALANCE</button>
       </div>
-      {!power.allocationLive && (
-        <p className="help">Star Citizen 5.0 telemetry reports power on/off, not pip percentages. Allocation stays local unless the game lists a matching power action.</p>
+      {readout.status ? <p className="power-pending">{readout.status}</p> : null}
+      {!power.allocationLive && !readout.status && (
+        <p className="help">Star Citizen telemetry reports power on/off. Pip percentages stay blank until the game publishes them.</p>
       )}
     </div>
   )
