@@ -171,8 +171,10 @@ function flightOf(vehicleState: Rec | null): FlightState | null {
     gPeak: num(gMeter?.max),
     landed: bool(state?.isLanded ?? state?.is_landed),
     gear: enumName(state?.gear),
+    vtol: enumName(state?.vtol),
     lights: bool(vehicleState?.lightsEnabled ?? vehicleState?.lights_enabled),
     doorsOpen: enumName(doors?.openState ?? doors?.open_state),
+    doorsLocked: enumName(doors?.lockState ?? doors?.lock_state),
     masterMode: normalizeMasterMode(masterModeValue) ?? enumName(masterModeValue),
     masterModeRaw: rawMasterModeValue(masterModeValue),
     masterModeSpooled: bool(master?.spooled)
@@ -189,6 +191,7 @@ function powerOf(vehicleState: Rec | null, previous: PowerState | null): PowerSt
     weapons: bool(power?.weapons),
     shields: bool(power?.shieldGenerators ?? power?.shield_generators),
     coolers: bool(power?.coolers),
+    lifeSupport: bool(power?.lifeSupport ?? power?.life_support),
     allocation: allocation
       ? {
           weapons: Number(allocation.weapons ?? 33),
@@ -309,6 +312,7 @@ function vitalsOf(frame: Rec): VitalsState | null {
     bodyTemp: gauge(vitals?.bodyTemperature ?? vitals?.body_temperature),
     heartRate: num(vitals?.heartRate ?? vitals?.heart_rate),
     gravity: num(vitals?.gravity),
+    pressure: num(vitals?.pressure),
     radiation: num(env?.ambientRadiationRate ?? env?.ambient_radiation_rate),
     externalTemp: temperature(env?.externalTemperature ?? env?.external_temperature),
     breathable: bool(env?.breathableAtmosphere ?? env?.breathable_atmosphere),

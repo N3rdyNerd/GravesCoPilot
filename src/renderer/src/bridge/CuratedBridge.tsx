@@ -1,12 +1,18 @@
-import type { ReactNode } from 'react'
 import type { CopilotState, ReflexMode, VoicePhase } from '../../../shared/types'
 import type { EventLogEntry } from '../../../shared/event-log'
 import type { BridgeModeId } from '../../../shared/types'
 import { QUICK_COMMANDS } from '../../../shared/bridge'
-import { VoiceOrb } from '../components/VoiceOrb'
 import { RunTracker } from './RunTracker'
 import { dash, heading, meters, pct, topWarning } from './dash'
 import { balancePower, maxPower } from '../../../shared/power'
+import { ArcGauge, CockpitFeed, MfdPanel, PowerTriangle, statePill } from './MfdChrome'
+import { NettyStage } from './NettyStage'
+import { Icon } from './icons'
+
+const GEAR: Record<string, string> = { DEPLOYED: 'DOWN', DEPLOYING: 'DOWN', RETRACTED: 'UP', RETRACTING: 'UP' }
+const VTOL: Record<string, string> = { DEPLOYED: 'ON', RETRACTED: 'OFF', DEPLOYING: 'ON', RETRACTING: 'OFF' }
+const DOORS: Record<string, string> = { OPENED: 'OPEN', CLOSED: 'CLOSED' }
+const LOCKS: Record<string, string> = { LOCKED: 'LOCKED', UNLOCKED: 'OPEN' }
 
 export function CuratedBridge({
   mode,
@@ -18,6 +24,7 @@ export function CuratedBridge({
   fps,
   eventLog,
   command,
+  reducedMotion,
   onCommandChange,
   onSend,
   onTrigger,
@@ -34,6 +41,7 @@ export function CuratedBridge({
   fps: number | null
   eventLog: EventLogEntry[]
   command: string
+  reducedMotion: boolean
   onCommandChange: (value: string) => void
   onSend: () => void
   onTrigger: (action: string) => void
@@ -46,176 +54,190 @@ export function CuratedBridge({
   const warning = topWarning(state?.warnings, state?.fuel?.hydrogen, false)
   const link = state?.context === 'pilot' || state?.context === 'turret' ? 'SHIP LINK ACTIVE' : 'SHIP LINK STANDBY'
   const listen = markArmed ? 'ARMED' : voicePhase === 'listening' ? 'LISTENING' : voicePhase === 'speaking' ? 'SPEAKING' : 'STANDBY'
+  const faces = state?.shields?.faces.length ? state.shields.faces : [null, null, null, null]
+  const faceNames = ['FORE', 'AFT', 'PORT', 'STARBOARD']
 
   return (
     <div className={`orbit-mfd ship-mfd mode-${mode}`} data-mode={mode}>
       <div className="mfd-col left">
         {mode === 'nav' ? (
-          <Panel title="QUANTUM DRIVE">
-            <Stat label="State" value={dash(state?.quantum?.state)} />
-            <Bar label="Spool" value={state?.quantum?.spoolRatio ?? null} />
-            <Stat label="Destination" value={dash(state?.quantum?.destination)} />
-            <Stat label="ETA" value={state?.quantum?.etaSeconds == null ? '—' : `${Math.round(state.quantum.etaSeconds)} s`} />
-          </Panel>
+          <MfdPanel title="QUANTUM DRIVE" icon="quantum">
+            <div className="hero-stat quantum-hero"><span>STATE</span><b>{dash(state?.quantum?.state)}</b></div>
+            <Meter label="Spool" value={state?.quantum?.spoolRatio ?? null} />
+            <div className="kv"><span>Destination</span><b>{dash(state?.quantum?.destination)}</b></div>
+            <div className="kv"><span>ETA</span><b>{state?.quantum?.etaSeconds == null ? '—' : `${Math.round(state.quantum.etaSeconds)} s`}</b></div>
+            <div className="kv"><span>Remaining</span><b>{meters(state?.quantum?.remainingDistanceM)}</b></div>
+          </MfdPanel>
         ) : (
-          <Panel title="POWER ALLOCATION">
-            <div className="power-triangle">
-              <i />
-              <div>
-                <span>WEAPONS {allocation ? `${allocation.weapons}%` : '—'}</span>
-                <span>SHIELDS {allocation ? `${allocation.shields}%` : '—'}</span>
-                <span>ENGINES {allocation ? `${allocation.engines}%` : '—'}</span>
+          <MfdPanel title="POWER ALLOCATION" icon="power">
+            <div className="power-layout">
+              <PowerTriangle weapons={allocation?.weapons ?? null} shields={allocation?.shields ?? null} engines={allocation?.engines ?? null} />
+              <div className="power-meters">
+                <Meter icon="power" label="Weapons" value={allocation ? allocation.weapons / 100 : null} />
+                <Meter icon="shield" label="Shields" value={allocation ? allocation.shields / 100 : null} />
+                <Meter icon="flight" label="Engines" value={allocation ? allocation.engines / 100 : null} />
               </div>
             </div>
-            <Bar label="Weapons" value={allocation ? allocation.weapons / 100 : null} />
-            <Bar label="Shields" value={allocation ? allocation.shields / 100 : null} />
-            <Bar label="Engines" value={allocation ? allocation.engines / 100 : null} />
             <div className="preset-row">
-              <button onClick={() => void window.graves.setPower(balancePower())}>BALANCED</button>
-              <button onClick={() => void window.graves.setPower(maxPower('weapons'))}>COMBAT</button>
-              <button onClick={() => void window.graves.setPower(maxPower('engines'))}>TRAVEL</button>
-              <button onClick={() => onCommand('stealth mode')}>STEALTH</button>
+              <span className="preset-label">ACTIVE PRESETS</span>
+              <button onClick={() => void window.graves.setPower(balancePower())}><Icon name="check" /> BALANCED</button>
+              <button onClick={() => void window.graves.setPower(maxPower('weapons'))}><Icon name="systems" /> COMBAT</button>
+              <button onClick={() => void window.graves.setPower(maxPower('engines'))}><Icon name="flight" /> TRAVEL</button>
+              <button onClick={() => onCommand('stealth mode')}><Icon name="nav" /> STEALTH</button>
             </div>
-          </Panel>
+          </MfdPanel>
         )}
         {mode === 'scm-combat' ? (
-          <Panel title="WEAPONS & COUNTERMEASURES">
-            <Stat label="Preset" value={dash(state?.weapons?.presetName)} />
-            <Stat label="Guns" value={state?.weapons ? String(state.weapons.weapons.length) : '—'} />
-            <Stat label="CM" value={state?.weapons ? String(state.weapons.countermeasures.reduce((sum, item) => sum + item.amount, 0)) : '—'} />
+          <MfdPanel title="WEAPONS" icon="systems">
+            <div className="kv"><span>Preset</span><b>{dash(state?.weapons?.presetName)}</b></div>
+            <div className="kv"><span>Guns</span><b>{state?.weapons ? String(state.weapons.weapons.length) : '—'}</b></div>
+            <div className="kv"><span>Countermeasures</span><b>{state?.weapons ? String(state.weapons.countermeasures.reduce((sum, item) => sum + item.amount, 0)) : '—'}</b></div>
             <div className="preset-row">
               <button onClick={() => onTrigger('v_weapon_countermeasure_burst')}>DECOY</button>
               <button onClick={() => onTrigger('v_weapon_countermeasure_burst')}>NOISE</button>
               <button onClick={() => onCommand('power to shields')}>MAX SHLD</button>
             </div>
-          </Panel>
+          </MfdPanel>
         ) : mode === 'mining' || mode === 'salvage' || mode === 'cargo' ? (
-          <Panel title={mode === 'mining' ? 'MINING RUN' : mode === 'salvage' ? 'SALVAGE RUN' : 'CARGO RUN'}>
+          <MfdPanel title={mode === 'mining' ? 'MINING RUN' : mode === 'salvage' ? 'SALVAGE RUN' : 'CARGO RUN'} icon="contract">
             <RunTracker kind={mode} />
-          </Panel>
+          </MfdPanel>
         ) : (
-          <Panel title="FLIGHT">
-            <div className="stat-grid">
-              <Stat label="Speed" value={flight?.speed == null ? '—' : `${Math.round(flight.speed)} m/s`} />
-              <Stat label="Boost" value={pct(flight?.boostReserves)} />
-              <Stat label="Altitude" value={meters(flight?.altitude)} />
-              <Stat label="Heading" value={heading(flight?.heading)} />
+          <MfdPanel title="FLIGHT" icon="flight">
+            <div className="flight-grid">
+              <Hero icon="flight" label="SPEED" value={flight?.speed == null ? '—' : `${Math.round(flight.speed)} m/s`} />
+              <Hero icon="power" label="BOOST" value={pct(flight?.boostReserves)} bar={flight?.boostReserves ?? null} />
+              <Hero icon="nav" label="ALTITUDE" value={meters(flight?.altitude)} />
+              <Hero icon="heading" label="HEADING" value={heading(flight?.heading)} />
             </div>
-          </Panel>
+          </MfdPanel>
         )}
-        <Panel title="PILOT VITALS" compact>
+        <MfdPanel title="PILOT VITALS" icon="heart">
           <div className="vital-strip">
-            <Stat label="Health" value={pct(state?.vitals?.health.ratio)} />
-            <Stat label="Oxygen" value={pct(state?.vitals?.oxygen.ratio)} />
-            <Stat label="Heart" value={state?.vitals?.heartRate == null ? '—' : `${Math.round(state.vitals.heartRate)} bpm`} />
+            <Hero icon="heart" label="HEALTH" value={pct(state?.vitals?.health.ratio)} bar={state?.vitals?.health.ratio ?? null} />
+            <Hero icon="oxygen" label="OXYGEN" value={pct(state?.vitals?.oxygen.ratio)} bar={state?.vitals?.oxygen.ratio ?? null} />
+            <Hero icon="heart" label="HEART" value={state?.vitals?.heartRate == null ? '—' : `${Math.round(state.vitals.heartRate)} bpm`} />
           </div>
-        </Panel>
+        </MfdPanel>
       </div>
 
       <div className="mfd-center">
-        <div className="netty-orb-stage">
-          <VoiceOrb phase={markArmed ? 'armed' : voicePhase} keyphrase={keyphrase} forefront={markArmed || voicePhase === 'speaking' || voicePhase === 'summoned'} />
-          <b>NETTY</b>
-          <span>{link}</span>
-          <em>{listen}</em>
-          <small>{simulator ? 'SIMULATOR' : 'LIVE'} · {fps == null ? '—' : `${Math.round(fps)} FPS`}</small>
-        </div>
+        <NettyStage
+          phase={markArmed ? 'armed' : voicePhase}
+          keyphrase={keyphrase}
+          markArmed={markArmed}
+          link={link}
+          status={listen}
+          source={simulator ? 'SIMULATOR' : 'LIVE'}
+          fps={fps}
+          reducedMotion={reducedMotion}
+        />
         {mode === 'nav' && (
-          <Panel title="NETTY QUICK COMMANDS">
-            <div className="preset-row">
+          <MfdPanel title="NETTY QUICK COMMANDS" icon="feed">
+            <div className="preset-row wrap">
               {QUICK_COMMANDS.map((phrase) => (
                 <button key={phrase} onClick={() => onCommand(phrase)}>{phrase}</button>
               ))}
             </div>
-          </Panel>
+          </MfdPanel>
         )}
-        <div className="ship-controls">
-          <Control label="GEAR" state={flight?.gear ?? null} onClick={() => onTrigger('v_toggle_landing_system')} />
-          <Control label="VTOL" state={null} onClick={() => onTrigger('v_vtol_toggle')} />
-          <Control label="LIGHTS" state={flight?.lights == null ? null : flight.lights ? 'ON' : 'OFF'} onClick={() => onTrigger('v_lights')} />
-          <Control label="DOORS" state={flight?.doorsOpen ?? null} onClick={() => onTrigger('v_toggle_all_doors')} />
-          <Control label="LOCKS" state={null} onClick={() => onTrigger('v_toggle_all_doorlocks')} />
-          <Control label="DOCKING" state={null} onClick={() => onTrigger('v_docking_request')} />
-        </div>
+        <MfdPanel title="SHIP CONTROLS" icon="gear">
+          <div className="ship-controls">
+            <Control icon="gear" label="GEAR" state={statePill(flight?.gear, GEAR)} onClick={() => onTrigger('v_toggle_landing_system')} />
+            <Control icon="vtol" label="VTOL" state={statePill(flight?.vtol, VTOL)} onClick={() => onTrigger('v_vtol_toggle')} />
+            <Control icon="lights" label="LIGHTS" state={flight?.lights == null ? '—' : flight.lights ? 'ON' : 'OFF'} onClick={() => onTrigger('v_lights')} />
+            <Control icon="doors" label="DOORS" state={statePill(flight?.doorsOpen, DOORS)} onClick={() => onTrigger('v_toggle_all_doors')} />
+            <Control icon="lock" label="LOCKS" state={statePill(flight?.doorsLocked, LOCKS)} onClick={() => onTrigger('v_toggle_all_doorlocks')} />
+            <Control icon="dock" label="DOCKING" state="—" onClick={() => onTrigger('v_docking_request')} />
+          </div>
+        </MfdPanel>
       </div>
 
       <div className="mfd-col right">
-        <Panel title="SHIELDS">
-          <div className="shield-faces">
-            {(state?.shields?.faces.length ? state.shields.faces : [null, null, null, null]).map((face, index) => (
-              <div key={index} className="shield-face">
-                <span>{['FORE', 'AFT', 'PORT', 'STARBOARD'][index] ?? `FACE ${index + 1}`}</span>
-                <b>{pct(face)}</b>
-              </div>
+        <MfdPanel title="SHIELDS" icon="shield">
+          <div className="arc-row">
+            {faces.slice(0, 4).map((face, index) => (
+              <ArcGauge key={faceNames[index]} label={faceNames[index] ?? `FACE ${index + 1}`} value={face} />
             ))}
           </div>
-          <Stat label="Hull" value={pct(state?.vehicle?.hull)} />
-        </Panel>
-        <Panel title="FUEL">
-          <Bar label="Hydrogen" value={state?.fuel?.hydrogen ?? null} warn={(state?.fuel?.hydrogen ?? 1) <= 0.25} />
-          <Bar label="Quantum" value={state?.fuel?.quantum ?? null} warn={(state?.fuel?.quantum ?? 1) <= 0.25} />
-        </Panel>
-        <Panel title="SHIP SYSTEMS">
-          <Sys label="Powerplants" on={power?.powerplants ?? null} />
-          <Sys label="Engines" on={power?.engines ?? null} />
-          <Sys label="Weapons" on={power?.weapons ?? null} />
-          <Sys label="Shields" on={power?.shields ?? null} />
-          <Sys label="Coolers" on={power?.coolers ?? null} />
-        </Panel>
-        <Panel title="CONTRACTS">
+          <Meter icon="shield" label="Hull" value={state?.vehicle?.hull ?? null} />
+        </MfdPanel>
+        <MfdPanel title="FUEL" icon="fuel">
+          <Meter icon="fuel" label="Hydrogen" value={state?.fuel?.hydrogen ?? null} warn={(state?.fuel?.hydrogen ?? 1) <= 0.25} crit={(state?.fuel?.hydrogen ?? 1) <= 0.1} />
+          <Meter icon="quantum" label="Quantum" value={state?.fuel?.quantum ?? null} warn={(state?.fuel?.quantum ?? 1) <= 0.25} crit={(state?.fuel?.quantum ?? 1) <= 0.1} />
+        </MfdPanel>
+        <MfdPanel title="SHIP SYSTEMS" icon="systems">
+          <Sys icon="power" label="Powerplants" on={power?.powerplants ?? null} />
+          <Sys icon="oxygen" label="Life Support" on={power?.lifeSupport ?? null} />
+          <Sys icon="flight" label="Engines" on={power?.engines ?? null} />
+          <Sys icon="systems" label="Weapons" on={power?.weapons ?? null} />
+          <Sys icon="shield" label="Shields" on={power?.shields ?? null} />
+          <Sys icon="temp" label="Coolers" on={power?.coolers ?? null} />
+        </MfdPanel>
+        <MfdPanel title="CONTRACTS" icon="contract" badge={state?.contract?.tracked ? '1' : '0'}>
           {state?.contract?.tracked ? (
-            <>
-              <strong>{state.contract.title ?? 'Tracked contract'}</strong>
-              <p>{state.contract.objective ?? '—'}</p>
-              <small>{state.contract.objectivesCompleted ?? '—'} / {state.contract.objectivesTotal ?? '—'}</small>
-            </>
+            <div className="contract-card">
+              <Icon name="contract" />
+              <div>
+                <strong>{state.contract.title ?? 'Tracked contract'}</strong>
+                <p>{state.contract.objective ?? '—'}</p>
+                <small>{state.contract.objectivesCompleted ?? '—'} / {state.contract.objectivesTotal ?? '—'}</small>
+              </div>
+            </div>
           ) : (
             <p className="muted">No tracked contract</p>
           )}
-        </Panel>
-        <Panel title="EVENT / VOICE FEED">
-          <Feed entries={eventLog} onMuteCallout={onMuteCallout} />
-        </Panel>
+        </MfdPanel>
+        <MfdPanel title="EVENT / VOICE FEED" icon="feed">
+          <CockpitFeed entries={eventLog} onMuteCallout={onMuteCallout} />
+        </MfdPanel>
       </div>
 
-      <div className="mfd-bottom">
-        <div className={`status-pill ${warning.includes('NOMINAL') ? 'ok' : 'warn'}`}>{warning}</div>
-        <form
-          className="command-netty"
-          onSubmit={(event) => {
-            event.preventDefault()
-            onSend()
-          }}
-        >
-          <input value={command} onChange={(event) => onCommandChange(event.target.value)} placeholder="Command Netty..." />
-          <button type="submit">➤</button>
-        </form>
-      </div>
+      <BottomBar warning={warning} command={command} onCommandChange={onCommandChange} onSend={onSend} />
     </div>
   )
 }
 
-function Panel({ title, children, compact }: { title: string; children: ReactNode; compact?: boolean }) {
+export function BottomBar({
+  warning,
+  command,
+  onCommandChange,
+  onSend
+}: {
+  warning: string
+  command: string
+  onCommandChange: (value: string) => void
+  onSend: () => void
+}) {
+  const tone = warning.includes('NOMINAL') ? 'ok' : /LOW|CRITICAL|DAMAGE|DOWN/i.test(warning) ? 'crit' : 'warn'
   return (
-    <section className={`mfd-panel ${compact ? 'compact' : ''}`}>
-      <header>{title}</header>
-      <div className="mfd-panel-body">{children}</div>
-    </section>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="mfd-stat">
-      <span>{label}</span>
-      <b>{value}</b>
+    <div className="mfd-bottom">
+      <div className={`status-pill ${tone}`}>
+        <Icon name={tone === 'ok' ? 'check' : 'warning'} />
+        {warning}
+      </div>
+      <form
+        className="command-netty"
+        onSubmit={(event) => {
+          event.preventDefault()
+          onSend()
+        }}
+      >
+        <span className="mic-wave" aria-hidden="true">
+          <Icon name="mic" />
+          <i /><i /><i /><i />
+        </span>
+        <input value={command} onChange={(event) => onCommandChange(event.target.value)} placeholder="Command Netty..." />
+        <button type="submit" aria-label="Send"><Icon name="send" /></button>
+      </form>
     </div>
   )
 }
 
-function Bar({ label, value, warn }: { label: string; value: number | null; warn?: boolean }) {
+function Meter({ icon, label, value, warn, crit }: { icon?: string; label: string; value: number | null; warn?: boolean; crit?: boolean }) {
   return (
-    <div className={`mfd-bar ${warn ? 'warn' : ''}`}>
+    <div className={`mfd-bar ${icon ? 'with-icon' : ''} ${crit ? 'crit' : warn ? 'warn' : ''}`}>
+      {icon ? <Icon name={icon} /> : null}
       <span>{label}</span>
       <i><em style={{ width: `${Math.max(0, Math.min(100, (value ?? 0) * 100))}%` }} /></i>
       <b>{pct(value)}</b>
@@ -223,37 +245,34 @@ function Bar({ label, value, warn }: { label: string; value: number | null; warn
   )
 }
 
-function Sys({ label, on }: { label: string; on: boolean | null }) {
+function Hero({ icon, label, value, bar }: { icon: string; label: string; value: string; bar?: number | null }) {
+  return (
+    <div className="hero-tile">
+      <Icon name={icon} />
+      <span>{label}</span>
+      <b>{value}</b>
+      {bar !== undefined ? <i><em style={{ width: `${Math.max(0, Math.min(100, (bar ?? 0) * 100))}%` }} /></i> : null}
+    </div>
+  )
+}
+
+function Sys({ icon, label, on }: { icon: string; label: string; on: boolean | null }) {
   return (
     <div className="sys-row">
+      <Icon name={icon} />
       <span>{label}</span>
+      <i className={on == null ? 'muted' : on ? 'ok' : 'off'} />
       <b className={on == null ? 'muted' : on ? 'ok' : 'off'}>{on == null ? '—' : on ? 'ONLINE' : 'OFFLINE'}</b>
     </div>
   )
 }
 
-function Control({ label, state, onClick }: { label: string; state: string | null; onClick: () => void }) {
+function Control({ icon, label, state, onClick }: { icon: string; label: string; state: string; onClick: () => void }) {
   return (
     <button className="ship-control" onClick={onClick}>
+      <Icon name={icon} />
       <span>{label}</span>
-      <b>{state ?? '—'}</b>
+      <b className="state-pill">{state}</b>
     </button>
-  )
-}
-
-function Feed({ entries, onMuteCallout }: { entries: EventLogEntry[]; onMuteCallout: (id: string) => void }) {
-  const rows = entries.slice(0, 6)
-  if (!rows.length) return <p className="muted">No voice events yet.</p>
-  return (
-    <div className="bridge-feed">
-      {rows.map((entry, index) => (
-        <div key={`${entry.at}-${index}`} className="feed-row">
-          <span>{entry.message}</span>
-          {entry.message.startsWith('⚠') || /High G|Shields|Hydrogen|Oxygen|Radiation/i.test(entry.message) ? (
-            <button type="button" onClick={() => onMuteCallout(entry.message)}>Mute this callout</button>
-          ) : null}
-        </div>
-      ))}
-    </div>
   )
 }

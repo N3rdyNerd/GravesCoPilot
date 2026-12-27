@@ -8,7 +8,8 @@ export function VoiceOrb({
   keyphrase,
   forefront = false,
   markLabel,
-  markRemainingMs
+  markRemainingMs,
+  reducedMotion = false
 }: {
   phase: VoicePhase
   compact?: boolean
@@ -16,6 +17,7 @@ export function VoiceOrb({
   forefront?: boolean
   markLabel?: string | null
   markRemainingMs?: number
+  reducedMotion?: boolean
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const active = forefront || phase === 'speaking' || phase === 'armed' || phase === 'summoned' || phase === 'triggered'
@@ -34,34 +36,48 @@ export function VoiceOrb({
       const level = phase === 'speaking' ? getVoiceLevel() : phase === 'listening' || phase === 'armed' ? 0.18 + Math.sin(frame / 12) * 0.06 : 0.08
       ctx.clearRect(0, 0, size, size)
       const armed = phase === 'armed'
-      const core = armed ? '#ff6b4a' : '#5ce1ff'
-      const glow = armed ? 'rgba(255, 107, 74, 0.55)' : 'rgba(92, 225, 255, 0.45)'
+      const theme = getComputedStyle(document.documentElement)
+      const cyan = theme.getPropertyValue('--cyan').trim() || '#5ce1ff'
+      const core = armed ? '#ff6b4a' : cyan
+      const glow = armed ? 'rgba(255, 107, 74, 0.55)' : theme.getPropertyValue('--glow').trim() || 'rgba(92, 225, 255, 0.45)'
+      const spin = reducedMotion ? 0 : frame
 
+      const sphere = ctx.createRadialGradient(mid - mid * 0.12, mid - mid * 0.16, mid * 0.04, mid, mid, mid * 0.42)
+      sphere.addColorStop(0, '#ffffff')
+      sphere.addColorStop(0.28, core)
+      sphere.addColorStop(1, armed ? '#7a2418' : 'rgba(8, 28, 42, 0.15)')
       ctx.beginPath()
-      ctx.arc(mid, mid, mid * (0.28 + level * 0.12), 0, Math.PI * 2)
-      ctx.fillStyle = core
+      ctx.arc(mid, mid, mid * (0.34 + level * 0.08), 0, Math.PI * 2)
+      ctx.fillStyle = sphere
       ctx.shadowColor = glow
-      ctx.shadowBlur = 24 + level * 30
+      ctx.shadowBlur = 36 + level * 40
       ctx.fill()
       ctx.shadowBlur = 0
 
+      ctx.beginPath()
+      ctx.arc(mid - mid * 0.1, mid - mid * 0.14, mid * 0.1, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(255,255,255,0.35)'
+      ctx.fill()
+
       for (let ring = 0; ring < 3; ring += 1) {
         ctx.beginPath()
-        ctx.ellipse(mid, mid, mid * (0.42 + ring * 0.12), mid * (0.22 + ring * 0.08), frame / (40 + ring * 18), 0, Math.PI * 2)
-        ctx.strokeStyle = armed ? 'rgba(255, 176, 92, 0.8)' : 'rgba(92, 225, 255, 0.7)'
+        ctx.ellipse(mid, mid, mid * (0.46 + ring * 0.12), mid * (0.24 + ring * 0.08), spin / (40 + ring * 18), 0, Math.PI * 2)
+        ctx.strokeStyle = armed ? 'rgba(255, 176, 92, 0.8)' : cyan
+        ctx.globalAlpha = 0.75
         ctx.lineWidth = 1.4
         ctx.stroke()
+        ctx.globalAlpha = 1
       }
 
       const bars = compact ? 16 : 28
       for (let i = 0; i < bars; i += 1) {
-        const angle = (i / bars) * Math.PI * 2 + frame / 80
+        const angle = (i / bars) * Math.PI * 2 + spin / 80
         const amp = 6 + level * 22 * (0.4 + ((i * 13) % 7) / 7)
-        const inner = mid * 0.5
+        const inner = mid * 0.52
         ctx.beginPath()
         ctx.moveTo(mid + Math.cos(angle) * inner, mid + Math.sin(angle) * inner)
         ctx.lineTo(mid + Math.cos(angle) * (inner + amp), mid + Math.sin(angle) * (inner + amp))
-        ctx.strokeStyle = armed ? 'rgba(255, 191, 71, 0.85)' : 'rgba(92, 225, 255, 0.8)'
+        ctx.strokeStyle = armed ? 'rgba(255, 191, 71, 0.85)' : cyan
         ctx.stroke()
       }
 
@@ -74,11 +90,11 @@ export function VoiceOrb({
         ctx.stroke()
       }
 
-      raf = window.requestAnimationFrame(draw)
+      if (!reducedMotion) raf = window.requestAnimationFrame(draw)
     }
-    raf = window.requestAnimationFrame(draw)
+    draw()
     return () => window.cancelAnimationFrame(raf)
-  }, [phase, compact, markRemainingMs])
+  }, [phase, compact, markRemainingMs, reducedMotion])
 
   return (
     <div

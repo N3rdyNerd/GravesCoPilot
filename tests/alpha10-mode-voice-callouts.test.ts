@@ -25,8 +25,10 @@ function ship(partial: Partial<CopilotState> = {}): CopilotState {
       gPeak: 1,
       landed: false,
       gear: 'RETRACTED',
+      vtol: 'RETRACTED',
       lights: true,
       doorsOpen: 'CLOSED',
+      doorsLocked: 'UNLOCKED',
       masterMode: 'SCM',
       masterModeRaw: 'SCM',
       masterModeSpooled: true

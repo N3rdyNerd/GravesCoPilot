@@ -97,8 +97,10 @@ export interface FlightState {
   gPeak: number | null
   landed: boolean | null
   gear: string | null
+  vtol: string | null
   lights: boolean | null
   doorsOpen: string | null
+  doorsLocked: string | null
   masterMode: string | null
   masterModeRaw: string | null
   masterModeSpooled: boolean | null
@@ -135,6 +137,7 @@ export interface VitalsState {
   bodyTemp: GaugeReading
   heartRate: number | null
   gravity: number | null
+  pressure?: number | null
   radiation: number | null
   externalTemp: number | null
   breathable: boolean | null
@@ -211,6 +214,7 @@ export interface PowerState {
   weapons: boolean | null
   shields: boolean | null
   coolers: boolean | null
+  lifeSupport?: boolean | null
   allocation: { weapons: number; shields: number; engines: number }
   allocationLive: boolean
 }

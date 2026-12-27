@@ -192,6 +192,12 @@ That writes `dist/ORBIT-CoPilot-Setup.exe`.
 
 ## Release notes
 
+### 0.1.0-alpha.10.1
+
+- The Curated Bridge and Helmet Visor now use angled sci-fi frames, panel icons, and a larger Netty orb with rings, ticks, orbits, and a live waveform. Missing telemetry still shows a muted dash.
+- Ship modes show a power triangle, shield arc gauges, fuel meters, flight hero numbers, and icon ship controls. On-Foot adds a suit silhouette, environment tiles, and a personal nav compass.
+- The cockpit event feed shows clean Netty lines with timestamps. Raw Whisper errors, voice-pack paths, and master-mode diagnostics stay on the Logs view.
+
 ### 0.1.0-alpha.10
 
 - The Curated Bridge now follows the ship: NAV, SCM, quantum travel, and getting out of the seat switch the cockpit automatically. Clicking a mode tab pins that view, and the AUTO pill returns to following the game. Each switch is written to the Event & Voice Log with the raw master-mode value.

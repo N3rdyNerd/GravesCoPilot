@@ -45,8 +45,10 @@ describe('wake keyphrase and command parser', () => {
       gPeak: 1,
       landed: true,
       gear: 'DEPLOYED',
+      vtol: 'RETRACTED',
       lights: true,
       doorsOpen: 'CLOSED',
+      doorsLocked: 'UNLOCKED',
       masterMode: 'SCM',
       masterModeRaw: 'SCM',
       masterModeSpooled: true

@@ -43,6 +43,7 @@ import { decideBridgeMode } from '../../shared/bridge'
 import { CuratedBridge } from './bridge/CuratedBridge'
 import { HelmetVisor } from './bridge/HelmetVisor'
 import { dash, heading, meters } from './bridge/dash'
+import { Icon } from './bridge/icons'
 import { isGroundBridge } from '../../shared/bridge'
 import type { UpdaterStatus } from '../../shared/updater'
 
@@ -323,22 +324,70 @@ export function App() {
         </div>
       </header>
       <div className="header-strip">
-        <div>
-          <span>{isGroundBridge(activeBridgeMode(config, state)) ? 'SUIT' : 'SHIP'}</span>
-          <b>{isGroundBridge(activeBridgeMode(config, state)) ? (state?.vitals ? 'SUIT CONNECTED' : '—') : dash(state?.vehicle?.name)}</b>
+        <div className="header-id">
+          <Icon name={isGroundBridge(activeBridgeMode(config, state)) ? 'suit' : 'flight'} />
+          <div>
+            <span>{isGroundBridge(activeBridgeMode(config, state)) ? 'SUIT' : 'SHIP'}</span>
+            <b>{isGroundBridge(activeBridgeMode(config, state)) ? (state?.vitals ? 'SUIT CONNECTED' : '—') : dash(state?.vehicle?.name)}</b>
+          </div>
+          {!isGroundBridge(activeBridgeMode(config, state)) ? (
+            <svg className="ship-silhouette" viewBox="0 0 220 48" aria-hidden="true">
+              <path d="M8 30h42l22-14h72l24 8 36 4-20 12H58L8 30z" />
+              <path d="M74 16l16-10h38l14 10" />
+              <path d="M92 8h28" />
+              <path d="M48 30h18" />
+              <circle cx="156" cy="28" r="2.6" />
+              <circle cx="168" cy="28" r="2.2" />
+            </svg>
+          ) : (
+            <svg className="suit-mini" viewBox="0 0 36 48" aria-hidden="true">
+              <ellipse cx="18" cy="8" rx="6" ry="7" />
+              <path d="M10 16h16l4 12h-5l-1 16h-12l-1-16H6z" />
+            </svg>
+          )}
         </div>
         <div>
-          <span>LOCATION</span>
-          <b>{dash(state?.vitals?.location)}</b>
+          <Icon name="location" />
+          <div>
+            <span>LOCATION</span>
+            <b>{dash(state?.vitals?.location)}</b>
+          </div>
         </div>
-        <div>
-          <span>NAV</span>
-          <b>{dash(state?.quantum?.destination)} {state?.quantum?.remainingDistanceM == null ? '' : `· ${meters(state.quantum.remainingDistanceM)}`}</b>
-        </div>
-        <div>
-          <span>HEADING</span>
-          <b>{heading(state?.flight?.heading)}</b>
-        </div>
+        {isGroundBridge(activeBridgeMode(config, state)) ? (
+          <>
+            <div>
+              <Icon name="contract" />
+              <div>
+                <span>CONTRACT</span>
+                <b>{dash(state?.contract?.title)}</b>
+              </div>
+            </div>
+            <div>
+              <Icon name="flight" />
+              <div>
+                <span>SHIP LINK</span>
+                <b>{state?.vehicle?.name ? 'STANDBY' : '—'}</b>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <Icon name="nav" />
+              <div>
+                <span>NAV</span>
+                <b>{dash(state?.quantum?.destination)} {state?.quantum?.remainingDistanceM == null ? '' : `· ${meters(state.quantum.remainingDistanceM)}`}</b>
+              </div>
+            </div>
+            <div>
+              <Icon name="heading" />
+              <div>
+                <span>HEADING</span>
+                <b>{heading(state?.flight?.heading)}</b>
+              </div>
+            </div>
+          </>
+        )}
         <div className="header-pages">
           <button className={panel === 'cockpit' ? 'on' : ''} onClick={() => setPanel('cockpit')}>Cockpit</button>
           <button className={panel === 'simulator' ? 'on' : ''} onClick={() => setPanel('simulator')}>Simulator</button>
@@ -448,6 +497,7 @@ export function App() {
                 fps={state?.debug?.fps ?? status?.framesPerSecond ?? null}
                 eventLog={eventLog}
                 command={command}
+                reducedMotion={reducedMotion}
                 onCommandChange={setCommand}
                 onSend={() => {
                   if (!command.trim()) return
@@ -472,6 +522,7 @@ export function App() {
               fps={state?.debug?.fps ?? status?.framesPerSecond ?? null}
               eventLog={eventLog}
               command={command}
+              reducedMotion={reducedMotion}
               onCommandChange={setCommand}
               onSend={() => {
                 if (!command.trim()) return

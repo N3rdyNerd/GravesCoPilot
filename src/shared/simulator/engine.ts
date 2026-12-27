@@ -275,7 +275,8 @@ export class SimulatorEngine {
               isLanded: this.ship.altitude < 8,
               gear: this.controls.gearDown
                 ? 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED'
-                : 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED'
+                : 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED',
+              vtol: 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED'
             },
             instruments: {
               speed: this.ship.speed,
