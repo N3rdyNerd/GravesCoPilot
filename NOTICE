@@ -1,101 +1,23 @@
-Quantum Wake
-Copyright 2026 nekron
+GravesCoPilot
+Copyright 2026 Graves Collective
 
 Licensed under the Apache License, Version 2.0. See LICENSE.
 
 --------------------------------------------------------------------------------
-NOT COVERED BY THAT LICENCE
+STAR CITIZEN SDK SCHEMAS
 --------------------------------------------------------------------------------
 
-The Apache licence above covers the source code in this repository. It does not,
-and cannot, cover the following, which belong to other people:
+This product vendors Protocol Buffers schemas from the Star Citizen SDK
+(https://github.com/cig-oss/starcitizen-sdk):
 
-1. ARTWORK IN web/assets/manufacturers/
+  proto/sc/game/telemetry/v1/api.proto
+  proto/sc/game/telemetry/v1/types.proto
 
-   The manufacturer marks and the "Made by the Community" badge are the property
-   of Cloud Imperium Rights LLC, taken unmodified from the official Star Citizen
-   Fankit and used under the Fankit Agreement and the Made by the Community
-   licence. They are redistributed here on those terms only.
+Those files are Copyright Cloud Imperium Games and are covered by the
+Star Citizen Developer Terms and Licence in LICENSE-CIG.txt. They are
+redistributed unmodified. See proto/README.md.
 
-   If you fork this repository, the Fankit terms apply to you directly and
-   independently of the Apache licence - in particular, they do not permit
-   commercial use. Nothing in LICENSE grants you any right to Cloud Imperium's
-   artwork, and this project cannot grant one.
-
-   Delete that directory if you intend to distribute a fork commercially. The UI
-   degrades to a text badge when a mark is missing, by design.
-
-2. STAR CITIZEN GAME DATA
-
-   Display names for places, items and ships are read at runtime from the user's
-   own installed copy of Data.p4k. No game data is contained in, or distributed
-   with, this repository, and none may be added to it.
-
-3. TRADEMARKS
-
-   Star Citizen(R), Roberts Space Industries(R), Squadron 42(R) and Cloud
-   Imperium(R) are registered trademarks of Cloud Imperium Rights LLC. This is an
-   unofficial fan tool, not affiliated with or endorsed by Cloud Imperium Games.
-
-   The name "Quantum Wake" and the Quantum Wake logo are not licensed under the
-   Apache licence either. Section 6 of that licence grants no trademark rights,
-   and none are granted here: fork the code freely, but ship it under your own
-   name so that users can tell the two apart.
-
---------------------------------------------------------------------------------
-DERIVED WORK
---------------------------------------------------------------------------------
-
-The dormant combat parser - the archived <Actor Death> and <Vehicle Destruction>
-line formats, the kill-classification tree and the NPC-name marker list - is
-re-implemented in C# from StarLogs by Ozy311 (https://github.com/Ozy311/StarLogs),
-which is MIT licensed:
-
-    Copyright (c) Ozy311 and StarLogs contributors
-    Licensed under the MIT License.
-
-docs/credits.md records in full what came from where, including work by
-DimmaDont (all-slain), Maple33 (SCStats) and ckuma (SCPlay), and the p4k format
-knowledge from the scdatatools lineage.
-
---------------------------------------------------------------------------------
-THIRD-PARTY PACKAGES
---------------------------------------------------------------------------------
-
-ZstdSharp.Port          Oleg Stepanischev                              MIT
-Microsoft.Data.Sqlite   Microsoft                                      MIT
-Microsoft.Web.WebView2  Microsoft                    Proprietary, redistributable
-xUnit.net               xUnit contributors                      Apache-2.0
-coverlet                Toni Solarin-Sodara and contributors            MIT
-Microsoft.ML.OnnxRuntime  Microsoft                                    MIT
-SkiaSharp               Mono Project / .NET Foundation                  MIT
-Jint                    Sebastien Ros and contributors                  BSD-2-Clause
-
---------------------------------------------------------------------------------
-TEXT-RECOGNITION MODELS
---------------------------------------------------------------------------------
-
-The screen reader used where Windows OCR is not available runs PaddleOCR's
-PP-OCRv4 text detector and PP-OCRv3 English recogniser, as exported to ONNX by
-the RapidOCR project. Neither model is contained in this repository: the app
-fetches them on first use from RapidOCR's model repository, pinned to a revision
-and checked against a hash (src/Quantumwake.Ocr.Onnx/OnnxModels.cs). The
-character tables the recognisers decode with (en_dict.txt, ppocr_keys_v1.txt)
-are PaddleOCR's and are embedded.
-
-    PaddleOCR - Copyright (c) 2020 PaddlePaddle Authors
-    RapidOCR  - Copyright (c) RapidAI
-    Both licensed under the Apache License, Version 2.0.
-
---------------------------------------------------------------------------------
-COMBAT CALLOUT VOICE
---------------------------------------------------------------------------------
-
-The recorded callout voice in src/Quantumwake.Ocr/Voices/af_bella was spoken by
-Kokoro-82M v1.0 (voice "af_bella"), run through kokoro-js, by the recorder in
-tools/voice-pack. Neither the model nor kokoro-js is contained in the app; only
-the recordings are.
-
-    Kokoro-82M - Copyright (c) hexgrad
-    kokoro-js  - Copyright (c) Xenova
-    Both licensed under the Apache License, Version 2.0.
+Star Citizen, Squadron 42, Roberts Space Industries and Cloud Imperium
+are trademarks of Cloud Imperium Games. This project is unofficial and
+independent. It is neither endorsed nor supported by Roberts Space
+Industries or Cloud Imperium Games.
